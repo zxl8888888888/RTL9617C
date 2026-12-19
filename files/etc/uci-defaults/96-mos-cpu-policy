@@ -1,0 +1,13 @@
+#!/bin/sh
+# m-os: align the UCI CPU policy with the dynamic thermal policy on first boot.
+# The stock 93/94 defaults set 'userspace' @ 1.0 GHz; switch that default to
+# ondemand (max 1.0 GHz, min 400 MHz). Leave any non-stock user choice alone.
+gov="$(uci -q get system.cpu.governor)"
+freq="$(uci -q get system.cpu.frequency)"
+if [ "$gov" = "userspace" ] && [ "$freq" = "1000000" ]; then
+  uci -q set system.cpu.governor='ondemand'
+  uci -q set system.cpu.min_freq='400000'
+  uci -q set system.cpu.max_freq='1000000'
+  uci -q commit system
+fi
+exit 0
