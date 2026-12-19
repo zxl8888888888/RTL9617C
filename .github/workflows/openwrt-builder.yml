@@ -743,6 +743,11 @@ jobs:
       id: compile
       run: |
         cd openwrt
+        # Use the rustup toolchain (with aarch64-unknown-linux-musl) rather than the
+        # OpenWrt staging rustc whose sysroot has no cross target installed.
+        export RTL9617C_CARGO="$HOME/.cargo/bin/cargo"
+        export RTL9617C_USE_HOST_RUST=0
+        echo "RTL9617C_CARGO=$RTL9617C_CARGO"; "$RTL9617C_CARGO" --version
         echo "$(nproc) thread compile"
         make -j$(nproc) || make -j1 || make -j1 V=s
         echo "status=success" >> "$GITHUB_OUTPUT"
