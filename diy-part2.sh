@@ -39,6 +39,23 @@ echo "默认值定制：时区 (diy-part2.sh)"
 echo "=========================================="
 
 # ---------------------------------------------------------
+# 0b. 固件发布版本标识：此 fork 的 Kconfig 未启用 IMAGEOPT，CONFIG_VERSION_NUMBER
+#     会被 make defconfig 丢弃，因此直接在 include/version.mk 设默认值 r11。
+# ---------------------------------------------------------
+VMF="include/version.mk"
+if [ -f "$VMF" ]; then
+  before=$(grep -c '^VERSION_NUMBER:=$(if $(VERSION_NUMBER),$(VERSION_NUMBER),SNAPSHOT)$' "$VMF" || true)
+  if [ "$before" = "1" ]; then
+    sed -i 's/^VERSION_NUMBER:=$(if $(VERSION_NUMBER),$(VERSION_NUMBER),SNAPSHOT)$/VERSION_NUMBER:=$(if $(VERSION_NUMBER),$(VERSION_NUMBER),r11)/' "$VMF"
+  fi
+  grep -q 'VERSION_NUMBER),r11)' "$VMF" || { echo "::error::版本号 r11 注入失败"; exit 1; }
+  echo "✅ 固件版本号 -> r11"
+else
+  echo "::error::未找到 $VMF，无法注入 r11 版本号"
+  exit 1
+fi
+
+# ---------------------------------------------------------
 # 1. 修改 config_generate 的默认值（首次开机生成的 /etc/config/system）
 #   只动时区，LAN / 主机名等保持上游。
 # ---------------------------------------------------------
