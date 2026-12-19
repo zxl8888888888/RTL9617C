@@ -8,10 +8,33 @@
 #   把 crysister/rtl9617c-immortalwrt（默认 master 分支，也兼容 lyq1996/rtl9617c-openwrt refactor）编成固件，内置常用插件组合：
 #     - RTL9617C 全套原生 PON / PE / QoS-v2 / FXS / WFO（来自 feeds/rtl9617c）
 #     - luci-app-frpc + frpc（官方 luci / packages feed）
-#     - luci-app-zerotier（官方 OpenWrt luci 缺此包，从 immortalwrt/luci 稀疏拉取）+ zerotier（官方 packages feed）
+#     - MYOS-NEW UI 面板；OAF 家长控制；OpenWrt-nikki（Mihomo）
 #
 
 set -o pipefail
+
+# ---------------------------------------------------------
+# 本地移植包：MYOS-NEW UI 面板 / OAF 家长控制 / OAF 特征库
+# （源码来自 zxl8888888888/an7581-an7583）
+# ---------------------------------------------------------
+REPO_ROOT="${GITHUB_WORKSPACE:-$(cd "$(dirname "$0")" && pwd)}"
+for p in OpenAppFilter oaf-feature luci-theme-myos-new; do
+  if [ ! -d "$REPO_ROOT/package/$p" ]; then
+    echo "::error::缺少本地包目录 $REPO_ROOT/package/$p"
+    exit 1
+  fi
+  rm -rf "package/$p"
+  cp -a "$REPO_ROOT/package/$p" "package/$p"
+  echo "✅ 已复制本地包: package/$p"
+done
+
+# ---------------------------------------------------------
+# OpenWrt-nikki feed（Mihomo 透明代理）
+# ---------------------------------------------------------
+if ! grep -q '^src-git nikki ' feeds.conf.default; then
+  echo 'src-git nikki https://github.com/nikkinikki-org/OpenWrt-nikki.git;main' >> feeds.conf.default
+  echo "✅ 已追加 Nikki feed"
+fi
 
 echo "=========================================="
 echo "拉取可选插件 (diy-part1.sh - RTL9617C)"
@@ -250,48 +273,10 @@ fi
 # ---------------------------------------------------------
 # 插件开关
 # ---------------------------------------------------------
-ADD_ZEROTIER_LUCI=true  # luci-app-zerotier（若上游 feeds 已用 immortalwrt/luci 则自动跳过防撞车）
-
 ADD_PASSWALL2=false     # luci-app-passwall2
 ADD_OPENCLASH=false     # luci-app-openclash ⚠ 依赖 Ruby/Rust，编译极慢
 ADD_MOSDNS=false        # luci-app-mosdns
 ADD_LUCKY=false         # luci-app-lucky（DDNS + socat）
-
-USES_IMMORTAL_LUCI=false
-if [ -f feeds.conf.default ] && grep -qi 'immortalwrt/luci' feeds.conf.default; then
-  USES_IMMORTAL_LUCI=true
-  echo "ℹ️ 检测到上游 feeds 使用 immortalwrt/luci（自带 luci-app-zerotier）"
-fi
-
-# ---------------------------------------------------------
-# luci-app-zerotier（官方 OpenWrt luci 无此包，从 immortalwrt/luci 稀疏拉取）
-# ⚠ 必须将 Makefile 里的 `include ../../luci.mk` 改为 `include $(TOPDIR)/feeds/luci/luci.mk`
-# ---------------------------------------------------------
-if [ "$ADD_ZEROTIER_LUCI" = "true" ]; then
-  if [ "$USES_IMMORTAL_LUCI" = "true" ]; then
-    echo "⏭️ 跳过 clone luci-app-zerotier（immortalwrt/luci feed 已自带，避免重名包冲突）"
-  else
-    ZT_TMP="$(mktemp -d)/immortal-luci"
-    echo "--- sparse clone immortalwrt/luci applications/luci-app-zerotier ---"
-    if git clone --depth 1 --filter=blob:none --sparse -b master https://github.com/immortalwrt/luci "$ZT_TMP" 2>&1 | tail -3 \
-       && git -C "$ZT_TMP" sparse-checkout set applications/luci-app-zerotier \
-       && [ -f "$ZT_TMP/applications/luci-app-zerotier/Makefile" ]; then
-      rm -rf "$PKG_DIR/luci-app-zerotier"
-      cp -r "$ZT_TMP/applications/luci-app-zerotier" "$PKG_DIR/luci-app-zerotier"
-      sed -i 's|include \.\./\.\./luci\.mk|include $(TOPDIR)/feeds/luci/luci.mk|' "$PKG_DIR/luci-app-zerotier/Makefile"
-      if grep -q '\.\./\.\./luci\.mk' "$PKG_DIR/luci-app-zerotier/Makefile"; then
-        echo "::error::luci-app-zerotier Makefile 里的 ../../luci.mk 替换失败"
-        exit 1
-      fi
-      echo "✅ 已就绪: luci-app-zerotier（luci.mk 路径已修正）"
-    else
-      echo "::error::luci-app-zerotier 拉取失败"
-      rm -rf "$ZT_TMP"
-      exit 1
-    fi
-    rm -rf "$ZT_TMP"
-  fi
-fi
 
 # ---------------------------------------------------------
 # passwall2
@@ -334,16 +319,6 @@ fi
 # --- lucky ---
 if [ "$ADD_LUCKY" = "true" ]; then
   clone https://github.com/sirpdboy/luci-app-lucky "$PKG_DIR/luci-app-lucky" main
-fi
-
-# ---------------------------------------------------------
-# 校验：默认开启的插件必须拉到，否则 defconfig 会静默剔除
-# ---------------------------------------------------------
-if [ "$USES_IMMORTAL_LUCI" != "true" ]; then
-  if [ "$ADD_ZEROTIER_LUCI" = "true" ] && [ ! -f "$PKG_DIR/luci-app-zerotier/Makefile" ]; then
-    echo "::error::luci-app-zerotier 未拉到"
-    exit 1
-  fi
 fi
 
 echo "=========================================="
