@@ -1,0 +1,13 @@
+#!/bin/sh
+# Permanently select the m-os theme and drop stale/extra theme choices.
+uci -q delete luci.themes.MYOS_NEW
+uci -q delete luci.themes.MYOS
+uci -q delete luci.themes.MWRT
+uci -q delete luci.themes.Bootstrap
+uci -q delete luci.themes.BootstrapDark
+uci -q delete luci.themes.BootstrapLight
+uci set luci.themes.m-os='/luci-static/m-os'
+uci set luci.main.mediaurlbase='/luci-static/m-os'
+uci set luci.main.resourcebase='/luci-static/resources'
+uci commit luci
+exit 0

@@ -17,6 +17,23 @@
 
 set -euo pipefail
 
+# ---------------------------------------------------------
+# 0. 仅保留 m-os 主题：去掉 luci-light 对 luci-theme-bootstrap 的强制依赖
+#    （配置中已写 CONFIG_PACKAGE_luci-theme-bootstrap is not set）
+# ---------------------------------------------------------
+LIGHT_MK="feeds/luci/collections/luci-light/Makefile"
+if [ -f "$LIGHT_MK" ]; then
+  if grep -q 'luci-theme-bootstrap' "$LIGHT_MK"; then
+    sed -i '/luci-theme-bootstrap/d' "$LIGHT_MK"
+    echo "✅ 已去除 luci-light 的 luci-theme-bootstrap 依赖"
+  else
+    echo "ℹ️ luci-light 已不依赖 luci-theme-bootstrap"
+  fi
+else
+  echo "::error::未找到 $LIGHT_MK，无法移除 bootstrap 主题依赖"
+  exit 1
+fi
+
 echo "=========================================="
 echo "默认值定制：时区 (diy-part2.sh)"
 echo "=========================================="

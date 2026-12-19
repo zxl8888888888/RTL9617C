@@ -1,0 +1,8 @@
+#!/bin/sh
+# m-os page load tuning: allow parallel LuCI/ucode requests from same client.
+# uhttpd defaults: max_requests=3, max_requests_per_source=roundup(3/2)=2
+uci -q set uhttpd.main.max_requests='16'
+uci -q set uhttpd.main.max_requests_per_source='8'
+uci -q commit uhttpd
+[ -x /etc/init.d/uhttpd ] && /etc/init.d/uhttpd reload >/dev/null 2>&1
+exit 0

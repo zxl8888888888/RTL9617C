@@ -18,7 +18,7 @@ set -o pipefail
 # （源码来自 zxl8888888888/an7581-an7583）
 # ---------------------------------------------------------
 REPO_ROOT="${GITHUB_WORKSPACE:-$(cd "$(dirname "$0")" && pwd)}"
-for p in OpenAppFilter oaf-feature luci-theme-myos-new; do
+for p in OpenAppFilter oaf-feature luci-theme-m-os; do
   if [ ! -d "$REPO_ROOT/package/$p" ]; then
     echo "::error::缺少本地包目录 $REPO_ROOT/package/$p"
     exit 1
