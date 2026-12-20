@@ -344,3 +344,16 @@ body.myos-new :is(.nb-cellular,.nb-cellular-menu,.nb-cellular-form){
 @media(prefers-contrast:more){:root{--m-line:currentColor;--m-edge:currentColor}.m-sidebar,.m-toolbar,.m-card,.cbi-section,.m-login{background:var(--m-surface);backdrop-filter:none;-webkit-backdrop-filter:none}.m-muted,small{color:var(--m-text)}}
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){.myos-new{--m-glass:var(--m-surface);--m-inset:var(--m-soft)}.myos-new #myos-simple-wifi .wifi-card,.myos-new .c5800-modem-status .cms-card,.myos-new .c5800-cellular .cellular-panel{backdrop-filter:none;-webkit-backdrop-filter:none}}
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){.myos-new{--m-float:var(--m-surface)}.myos-new .m-card,.myos-new .cbi-section,.myos-new .qsw-window,.myos-new .m-notice,.myos-new #m-notices>.alert-message,.myos-new .modal{background:var(--m-surface);backdrop-filter:none;-webkit-backdrop-filter:none}.myos-new .m-toolbar{backdrop-filter:none;-webkit-backdrop-filter:none}.myos-new .m-toolbar:after{display:none}}
+
+/* Local weather card in the bottom-left sidebar (30-minute refresh). */
+.m-sidebar-weather{display:block;width:100%;margin:0 0 10px;padding:10px 9px 8px;border:1px solid var(--m-line);border-radius:14px;background:var(--m-inset);color:var(--m-text);font:inherit;line-height:1.35;text-align:left;cursor:pointer;transition:border-color .18s,background .18s}
+.m-sidebar-weather:hover{border-color:var(--m-blue);background:var(--m-blue-soft)}
+.m-sidebar-weather:focus-visible{outline:2px solid var(--m-blue);outline-offset:2px}
+.m-sidebar-weather.is-loading{opacity:.7}
+.m-sidebar-weather .m-weather-main{display:flex;align-items:center;gap:6px;min-width:0}
+.m-weather-icon{flex:none;font-size:1.3rem;line-height:1}
+.m-weather-temp{flex:none;font-size:1.35rem;font-weight:650;letter-spacing:-.03em;line-height:1.1}
+.m-weather-text{min-width:0;margin-left:auto;color:var(--m-muted);font-size:.69rem;line-height:1.25;text-align:right}
+.m-weather-meta,.m-weather-updated{display:block;margin-top:5px;color:var(--m-muted);font-size:.66rem;line-height:1.35;overflow-wrap:anywhere}
+.m-weather-updated{margin-top:1px;opacity:.78}
+@media(prefers-reduced-motion:reduce){.m-sidebar-weather{transition:none}}

@@ -34,24 +34,65 @@ else
   exit 1
 fi
 
+# ---------------------------------------------------------
+# 0a. LuCI 主题选择框：UCI 选项名只允许 [A-Za-z0-9_]，不能存 m-os；
+#     实际用 m_os 保存，并在系统界面页把显示标签映射成 m-os。
+# ---------------------------------------------------------
+SYS_JS="feeds/luci/modules/luci-mod-system/htdocs/luci-static/resources/view/system/system.js"
+if [ -f "$SYS_JS" ]; then
+  python3 - "$SYS_JS" <<'PY'
+import sys
+from pathlib import Path
+p = Path(sys.argv[1])
+s = p.read_text(encoding='utf-8')
+old = "o.value(uci.get('luci', 'themes', t), t);"
+new = "o.value(uci.get('luci', 'themes', t), t == 'm_os' ? 'm-os' : t);"
+if new not in s:
+    if old not in s:
+        raise SystemExit('system.js: theme label expression not found')
+    s = s.replace(old, new, 1)
+    p.write_text(s, encoding='utf-8')
+PY
+  grep -q "t == 'm_os' ? 'm-os' : t" "$SYS_JS" || { echo "::error::主题显示名 m-os 注入失败"; exit 1; }
+  echo "✅ 系统界面主题选择框显示 m-os"
+else
+  echo "::error::未找到 $SYS_JS，无法修正主题显示名"
+  exit 1
+fi
+
+# ---------------------------------------------------------
+# 0b. Nikki 页面加载：apk 数据库直读版本 + rpcd ucode 进程内缓存；
+#     无 apk 数据库或解析失败时仍回退到原有 opkg/apk 命令。
+# ---------------------------------------------------------
+NIKKI_UC="feeds/nikki/luci-app-nikki/root/usr/share/rpcd/ucode/luci.nikki"
+BUILDER_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -f "$NIKKI_UC" ] && [ -f "$BUILDER_ROOT/scripts/patch_nikki_load.py" ]; then
+  python3 "$BUILDER_ROOT/scripts/patch_nikki_load.py" "$NIKKI_UC"
+  grep -q 'package_version_from_apk' "$NIKKI_UC" || { echo "::error::Nikki 版本查询优化补丁失败"; exit 1; }
+  echo "✅ Nikki 页面版本查询优化已应用"
+else
+  echo "::error::未找到 Nikki ucode 或补丁脚本"
+  exit 1
+fi
+
 echo "=========================================="
 echo "默认值定制：时区 (diy-part2.sh)"
 echo "=========================================="
 
 # ---------------------------------------------------------
-# 0b. 固件发布版本标识：此 fork 的 Kconfig 未启用 IMAGEOPT，CONFIG_VERSION_NUMBER
-#     会被 make defconfig 丢弃，因此直接在 include/version.mk 设默认值 r11。
+# 0d. 固件发布版本标识：此 fork 的 Kconfig 未启用 IMAGEOPT，CONFIG_VERSION_NUMBER
+#     会被 make defconfig 丢弃，因此直接在 include/version.mk 设默认值 r12。
 # ---------------------------------------------------------
 VMF="include/version.mk"
 if [ -f "$VMF" ]; then
   before=$(grep -c '^VERSION_NUMBER:=$(if $(VERSION_NUMBER),$(VERSION_NUMBER),SNAPSHOT)$' "$VMF" || true)
   if [ "$before" = "1" ]; then
-    sed -i 's/^VERSION_NUMBER:=$(if $(VERSION_NUMBER),$(VERSION_NUMBER),SNAPSHOT)$/VERSION_NUMBER:=$(if $(VERSION_NUMBER),$(VERSION_NUMBER),r11)/' "$VMF"
+    sed -i 's/^VERSION_NUMBER:=$(if $(VERSION_NUMBER),$(VERSION_NUMBER),SNAPSHOT)$/VERSION_NUMBER:=$(if $(VERSION_NUMBER),$(VERSION_NUMBER),r12)/' "$VMF"
   fi
-  grep -q 'VERSION_NUMBER),r11)' "$VMF" || { echo "::error::版本号 r11 注入失败"; exit 1; }
-  echo "✅ 固件版本号 -> r11"
+  grep -q 'VERSION_NUMBER),r12)' "$VMF" || { echo "::error::版本号 r12 注入失败"; exit 1; }
+  echo "✅ 固件版本号 -> r12"
 else
-  echo "::error::未找到 $VMF，无法注入 r11 版本号"
+  echo "::error::未找到 $VMF，无法注入 r12 版本号"
   exit 1
 fi
 

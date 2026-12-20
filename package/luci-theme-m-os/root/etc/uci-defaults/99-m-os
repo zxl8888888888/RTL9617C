@@ -6,7 +6,7 @@ uci -q delete luci.themes.MWRT
 uci -q delete luci.themes.Bootstrap
 uci -q delete luci.themes.BootstrapDark
 uci -q delete luci.themes.BootstrapLight
-uci set luci.themes.m-os='/luci-static/m-os'
+uci set luci.themes.m_os='/luci-static/m-os'
 uci set luci.main.mediaurlbase='/luci-static/m-os'
 uci set luci.main.resourcebase='/luci-static/resources'
 uci commit luci
