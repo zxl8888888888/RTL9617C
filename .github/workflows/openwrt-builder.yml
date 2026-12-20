@@ -422,6 +422,20 @@ jobs:
             exit 1
           fi
 
+          # TYFZA1 四款的 DEVICE_PACKAGES 带 FTTR 三件套；依赖不满足/包被
+          # defconfig 静默剔除时，要到 rootfs 组装才报 no such package，这里提前拦住。
+          case "${PROFILE}" in
+            tianyi_tyfza1_*)
+              for _p in openwrt-fttr luci-app-fttr kmod-tyfza1-cane-fpga; do
+                if ! grep -q "^CONFIG_PACKAGE_${_p}=y" .config; then
+                  echo "::error::TYFZA1 缺少 FTTR 包: ${_p}（检查 fttr/Makefile 的 Rust 依赖与 diy-part1.sh 适配）"
+                  exit 1
+                fi
+              done
+              echo "✅ TYFZA1 FTTR 包已生效: openwrt-fttr luci-app-fttr kmod-tyfza1-cane-fpga"
+              ;;
+          esac
+
           echo "✅ MULTI_PROFILE=y / PER_DEVICE_ROOTFS=y / (B) 命中 ${PROFILE} —— DEVICE_PACKAGES 会合进 rootfs"
         else
           echo "✅ 多机型模式（all）：MULTI_PROFILE=y"

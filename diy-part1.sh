@@ -255,6 +255,66 @@ else
   exit 1
 fi
 
+# ---------------------------------------------------------
+# 编译适配：openwrt-fttr 改用宿主 rustup 工具链
+#
+# 上游 fttr/Makefile 的 DEPENDS 使用 $(RUST_ARCH_DEPENDS)，该变量定义里带
+# @!USE_RUST_TOOLCHAIN；而 OpenWrt 默认 RUST_TOOLCHAIN_PREBUILT 会置
+# USE_RUST_TOOLCHAIN=y，导致 defconfig 静默剔除 openwrt-fttr（以及依赖它的
+# luci-app-fttr），编到 rootfs 组装时才报：
+#   openwrt-fttr (no such package) / luci-app-fttr (no such package)
+# 本构建环境已通过 rustup 安装 cargo 与 aarch64-unknown-linux-musl，这里直接
+# 复用宿主 rustup 工具链，不再拉取 rust/host 从源码编译 Rust。
+# ---------------------------------------------------------
+FTTR_MK="$FTTR_CORE_FEED/fttr/Makefile"
+if [ -f "$FTTR_MK" ]; then
+  python3 - "$FTTR_MK" <<'PY'
+import sys
+
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+
+if "PKG_NAME:=openwrt-fttr" not in s:
+    print("::error::fttr/Makefile 不是预期的 openwrt-fttr 包")
+    sys.exit(1)
+
+if "RTL9617C_HOST_CARGO" in s and "@!USE_RUST_TOOLCHAIN" not in s:
+    print("✅ fttr/Makefile 已适配，跳过")
+    sys.exit(0)
+
+old_dep = "DEPENDS:=$(RUST_ARCH_DEPENDS) "
+if old_dep not in s:
+    print("::error::fttr/Makefile 的 DEPENDS 与预期不符，无法解除 USE_RUST_TOOLCHAIN 限制")
+    sys.exit(1)
+s = s.replace(old_dep, "DEPENDS:=@aarch64 ", 1)
+
+old_bd = "PKG_BUILD_DEPENDS:=rust/host\n"
+if old_bd in s:
+    s = s.replace(old_bd, "PKG_BUILD_DEPENDS:=\n", 1)
+
+anchor = "include $(TOPDIR)/feeds/packages/lang/rust/rust-package.mk\n"
+if anchor not in s:
+    print("::error::fttr/Makefile 缺少 rust-package.mk include")
+    sys.exit(1)
+inject = (
+    anchor
+    + "\n"
+    + "# RTL9617C 构建适配：使用宿主 rustup 工具链（含 aarch64-unknown-linux-musl）\n"
+    + "RTL9617C_HOST_CARGO:=$(firstword $(wildcard $(HOME)/.cargo/bin/cargo) $(shell command -v cargo 2>/dev/null))\n"
+    + "ifeq ($(RTL9617C_HOST_CARGO),)\n"
+    + "  $(error openwrt-fttr 需要宿主 cargo（rustup + aarch64-unknown-linux-musl）)\n"
+    + "endif\n"
+    + "CARGO_PKG_VARS+= RUSTC=$(dir $(RTL9617C_HOST_CARGO))rustc PATH=$(dir $(RTL9617C_HOST_CARGO)):$(PATH)\n"
+)
+s = s.replace(anchor, inject, 1)
+open(p, "w", encoding="utf-8").write(s)
+print("✅ 已适配 fttr/Makefile：openwrt-fttr 改用宿主 rustup 工具链编译")
+PY
+else
+  echo "::error::$FTTR_MK 不存在"
+  exit 1
+fi
+
 FTTR_LUCI_FEED="${GITHUB_WORKSPACE:-$PWD}/fttr_luci-feed"
 if ! clone https://github.com/crysister/luci-app-rtl9617c-fttr.git "$FTTR_LUCI_FEED" package; then
   echo "::error::luci-app-rtl9617c-fttr (package) 拉取失败"
