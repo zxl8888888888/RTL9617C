@@ -37,7 +37,8 @@ fi
 #    绝不能让指纹静默退化成残缺串，否则会命中错误的缓存。
 # ---------------------------------------------------------------
 get_cfg() {
-	grep -E "^CONFIG_${1}=" .config | head -1 | cut -d'"' -f2
+	# set -euo pipefail 下 grep 无匹配会让赋值直接退出，后面的友好报错永远打不出来
+	grep -E "^CONFIG_${1}=" .config | head -1 | cut -d'"' -f2 || true
 }
 
 GCCV=$(get_cfg GCC_VERSION)
@@ -54,7 +55,7 @@ done
 
 # toolchain/build_version 是上游的「工具链构建版本号」，改动它等于宣布
 # 所有已编好的工具链作废。只取首行并去空白，防止文件被追加内容后把换行灌进指纹。
-BUILDER=$(head -1 toolchain/build_version 2>/dev/null | tr -d '[:space:]')
+BUILDER=$(head -1 toolchain/build_version 2>/dev/null | tr -d '[:space:]' || true)
 BUILDER=${BUILDER:-0}
 
 # ---------------------------------------------------------------

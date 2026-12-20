@@ -49,9 +49,9 @@ on:
           - 'false'
           - 'true'
 
-# 查 cache 列表需要 actions:read
+# 查/删除 cache 需要 actions:write（force_rebuild 时删除同 key 旧缓存，否则 save 无法覆盖）
 permissions:
-  actions: read
+  actions: write
   contents: read
 
 env:
@@ -71,7 +71,7 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@main
+      uses: actions/checkout@v7.0.1
 
     - name: 参数自检
       env:
@@ -159,7 +159,21 @@ jobs:
         echo "要查的 key: $KEY"
 
         if [ "$FORCE_REBUILD" = "true" ]; then
-          echo "::notice::已选择强制重编，跳过缓存检查"
+          echo "::notice::已选择强制重编：删除同 key 旧缓存并跳过 restore（GitHub 缓存同 key 不可覆盖）"
+          curl -sS -H "Authorization: Bearer $GH_TOKEN" \
+               -H "Accept: application/vnd.github+json" \
+               "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/caches?key=${KEY}&per_page=100" \
+            | jq -r --arg k "$KEY" '.actions_caches[]? | select(.key == $k) | .id' \
+            | while IFS= read -r id; do
+                if [ -z "$id" ]; then
+                  continue
+                fi
+                echo "删除旧缓存 id=$id"
+                curl -sS -o /dev/null -w "  DELETE HTTP %{http_code}\n" -X DELETE \
+                  -H "Authorization: Bearer $GH_TOKEN" \
+                  -H "Accept: application/vnd.github+json" \
+                  "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/caches/${id}"
+              done
           echo "need_build=true" >> "$GITHUB_OUTPUT"
           exit 0
         fi
@@ -180,6 +194,9 @@ jobs:
 
     - name: 恢复工具链缓存
       id: restore
+      # force_rebuild=true 时不能先恢复旧缓存：恢复后戳记被 touch 到未来，
+      # make toolchain/compile 会判定全部最新而直接跳过，变成“强制重编但没编”。
+      if: env.FORCE_REBUILD != 'true'
       # ⚠ 必须在「编译工具链」之前。
       #   原来这个步骤排在第 10 位（build 之后），等于编译时工作区里根本没有缓存，
       #   每次都从零编 tools + toolchain（46 分钟），restore 只起到「给 save 垫底」的作用。
@@ -210,7 +227,7 @@ jobs:
       #   tmp/ 不在缓存里，每次 make 新建，mtime = 现在 → .prepared 被判过期 →
       #   toolchain/compile 跟着被判过期 → 明明「缓存已存在」还是重编 26 分钟。
       # 这里不推未来，Toolchain Builder 自己就会出现「need_build=false 但很慢」。
-      if: steps.restore.outputs.cache-matched-key != ''
+      if: env.FORCE_REBUILD != 'true' && steps.restore.outputs.cache-matched-key != ''
       run: |
         cd /workdir/openwrt
         DIRS="staging_dir/host build_dir/host"
@@ -265,15 +282,11 @@ jobs:
 
     - name: 保存工具链缓存
       id: save
-      # ⚠ 不能写成 `steps.build.outcome == 'success'`：
-      #   「检查是否已有缓存」判定命中时 steps.build 是 skipped，条件恒为 false，
-      #   于是这个 workflow 就变成「查完说有缓存、然后什么都不做」——
-      #   而那个缓存是固件构建顺手存的（它只存 staging_dir，没有 build_dir）。
-      #   这里要的是「本次结束时工作区里确实有完整工具链」就存。
-      if: >-
-        success()
-        && steps.build.outcome != 'failure'
-        && (steps.build.outcome == 'success' || steps.restore.outputs.cache-hit == 'true')
+      # 只有本次真的编译成功才保存：
+      #   - 命中已有缓存（build skipped）→ 无需重复保存（同 key 不可覆盖）；
+      #   - force_rebuild=true 时检查步骤已删除旧缓存 → 本次保存写入新缓存；
+      #   - 编译失败 → 不保存残缺工具链。
+      if: success() && steps.build.outcome == 'success'
       uses: actions/cache/save@v5
       with:
         # 四块缺一不可：
@@ -303,13 +316,16 @@ jobs:
           else
             echo "| 是否重新编译 | 否（缓存已存在） |"
           fi
-          # 缓存到底存下了没有 —— 之前这里静默跳过，看板上一片绿但什么都没存
-          if [ "${{ steps.save.outcome }}" = "success" ]; then
-            echo "| 缓存 | 本次已写入 \`${{ steps.tc.outputs.fingerprint }}\` |"
-          elif [ "${{ steps.save.outcome }}" = "skipped" ]; then
-            echo "| 缓存 | ⚠ 被跳过（见 build 步骤结果） |"
+          if [ "${{ steps.build.outcome }}" = "success" ]; then
+            if [ "${{ steps.save.outcome }}" = "success" ]; then
+              echo "| 缓存 | 本次已写入 \`${{ steps.tc.outputs.fingerprint }}\` |"
+            else
+              echo "| 缓存 | ❌ 保存失败：${{ steps.save.outcome }} |"
+            fi
+          elif [ "${{ steps.build.outcome }}" = "skipped" ]; then
+            echo "| 缓存 | — 命中已有缓存，本次未重写 |"
           else
-            echo "| 缓存 | ❌ 保存失败：${{ steps.save.outcome }} |"
+            echo "| 缓存 | ❌ 编译未成功（${{ steps.build.outcome }}），未写入 |"
           fi
           echo ""
           echo "> 固件构建（PonWrt Builder）会在 \`reuse_toolchain=true\` 时自动命中这个缓存。"

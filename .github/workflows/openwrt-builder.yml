@@ -43,6 +43,7 @@ on:
           - youhua_pt1500_h10_2p5g
           - youhua_pt1500_h01_2p5g
           - youhua_pt1570_h10_cu_2p5g
+          - youhua_pt1570_h10_ct_2p5g
           - tianyi_tyfza1_2p5g
           - tianyi_tyfca1_2p5g
           - youhua_pt1570_r10_4ge
@@ -79,10 +80,11 @@ on:
 # =========================================================
 # 机型表（与上面 profile 下拉的 options 一一对应，改机型时两处一起改）
 #
-#   rtl9617c/generic —— lyq1996 / crysister 两源码都支持（9 个）:
+#   rtl9617c/generic —— lyq1996 / crysister 两源码都支持（10 个）:
 #     youhua_pt1500_h10_2p5g   （友华 PT1500-H10 2.5G，含原生 FXS 电话口）
 #     youhua_pt1500_h01_2p5g   （友华 PT1500-H01 2.5G，无电话口）
-#     youhua_pt1570_h10_cu_2p5g（友华 PT1570-H10-CU 2.5G，Wi-Fi 6 + WFO）
+#     youhua_pt1570_h10_cu_2p5g（友华 PT1570-H10-CU 2.5G，Wi-Fi 6 + WFO + FXS）
+#     youhua_pt1570_h10_ct_2p5g（友华 PT1570-H10-CT 2.5G，Wi-Fi 6 + WFO + FXS）
 #     tianyi_tyfza1_2p5g       （天邑 TYFZA1 2.5G FPGA，Wi-Fi 6 + WFO + FXS）
 #     tianyi_tyfca1_2p5g       （天邑 TYFCA1 2.5G GPON ONT / RTL9607DM，新机型）
 #     youhua_pt1570_r10_4ge    （友华 PT1570-R10 4GE，Wi-Fi 6 + WFO）
@@ -96,6 +98,10 @@ on:
 # ⚠ 上游新增机型时，这里、profile.options 和下面的 ALLOWED 都要补，
 #   否则下拉里选不到 / 校验会被拒。
 # =========================================================
+
+concurrency:
+  group: rtl9617c-builder-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   BUILD_ROOT: /workdir
@@ -137,7 +143,7 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@main
+      uses: actions/checkout@v7.0.1
 
     - name: 环境自检
       run: |
@@ -153,7 +159,7 @@ jobs:
         echo "=========================================="
         # 机型必须属于所选 SoC，否则后面 defconfig 会静默剔除 TARGET_DEVICE
         case "${SOC}" in
-          rtl9617c) ALLOWED="youhua_pt1500_h10_2p5g youhua_pt1500_h01_2p5g youhua_pt1570_h10_cu_2p5g tianyi_tyfza1_2p5g tianyi_tyfca1_2p5g youhua_pt1570_r10_4ge tianyi_tyfza1_4ge tianyi_tyfza1_2p5g_asic tianyi_tyfza1_4ge_asic all" ;;
+          rtl9617c) ALLOWED="youhua_pt1500_h10_2p5g youhua_pt1500_h01_2p5g youhua_pt1570_h10_cu_2p5g youhua_pt1570_h10_ct_2p5g tianyi_tyfza1_2p5g tianyi_tyfca1_2p5g youhua_pt1570_r10_4ge tianyi_tyfza1_4ge tianyi_tyfza1_2p5g_asic tianyi_tyfza1_4ge_asic all" ;;
           *) echo "::error::未知 SoC: ${SOC}（只支持 rtl9617c）"; exit 1 ;;
         esac
         ok=0
@@ -205,10 +211,6 @@ jobs:
         # crysister/rtl9617c-packages 以 git submodule 聚合 10 个子仓库，确保递归拉齐
         if [ -f feeds/rtl9617c/.gitmodules ]; then
           (cd feeds/rtl9617c && git submodule update --init --recursive)
-        fi
-        # 可选：应用 LuCI 首页温度与硬件熵源补丁（幂等，失败不中断）
-        if [ -x feeds/rtl9617c/apply-luci-patches.sh ]; then
-          ./feeds/rtl9617c/apply-luci-patches.sh || true
         fi
 
     - name: Install feeds
@@ -783,6 +785,7 @@ jobs:
         && steps.tc.outcome == 'success'
         && steps.tc.outputs.fingerprint != ''
         && steps.tc_cache.outputs.cache-hit != 'true'
+        && steps.compile.outputs.status == 'success'
       uses: actions/cache/save@v5
       with:
         # 与 restore 的 path / key 必须逐项一致（含 build_dir/host）
@@ -798,7 +801,7 @@ jobs:
       run: df -hT
 
     - name: Upload bin directory
-      uses: actions/upload-artifact@main
+      uses: actions/upload-artifact@v7.0.2
       if: steps.compile.outputs.status == 'success' && env.UPLOAD_BIN_DIR == 'true'
       with:
         name: RTL9617C_bin${{ env.DEVICE_NAME }}${{ env.FILE_DATE }}
@@ -814,7 +817,7 @@ jobs:
         echo "status=success" >> "$GITHUB_OUTPUT"
 
     - name: Upload firmware directory
-      uses: actions/upload-artifact@main
+      uses: actions/upload-artifact@v7.0.2
       if: steps.organize.outputs.status == 'success' && !cancelled()
       with:
         name: RTL9617C_firmware${{ env.DEVICE_NAME }}${{ env.FILE_DATE }}
@@ -824,7 +827,7 @@ jobs:
       id: tag
       if: steps.compile.outputs.status == 'success' && env.UPLOAD_RELEASE == 'true' && !cancelled()
       run: |
-        echo "release_tag=rtl9617c-$(date +"%Y.%m.%d-%H%M")" >> "$GITHUB_OUTPUT"
+        echo "release_tag=rtl9617c-$(date +"%Y.%m.%d-%H%M%S")" >> "$GITHUB_OUTPUT"
         {
           echo "RTL9617C OpenWrt ${SOC} / ${PROFILE}"
           echo ""
@@ -836,7 +839,7 @@ jobs:
         echo "status=success" >> "$GITHUB_OUTPUT"
 
     - name: Upload firmware to release
-      uses: softprops/action-gh-release@master
+      uses: softprops/action-gh-release@v3.1.0
       if: steps.tag.outputs.status == 'success' && !cancelled()
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -846,8 +849,8 @@ jobs:
         files: ${{ env.FIRMWARE }}/*
 
     - name: Delete workflow runs
-      if: (!cancelled())
-      uses: Mattraks/delete-workflow-runs@main
+      if: (!cancelled()) && steps.compile.outputs.status == 'success'
+      uses: Mattraks/delete-workflow-runs@v2.1.1
       with:
         retain_days: 0
         keep_minimum_runs: 2
@@ -858,7 +861,7 @@ jobs:
     #   keep_latest: 3  → 只留最新 3 个
     #   delete_tags: true → --cleanup-tag 连 tag 一起删
     - name: Remove old Releases
-      if: env.UPLOAD_RELEASE == 'true' && !cancelled()
+      if: env.UPLOAD_RELEASE == 'true' && !cancelled() && steps.tag.outputs.status == 'success'
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |

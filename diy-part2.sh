@@ -81,18 +81,20 @@ echo "=========================================="
 
 # ---------------------------------------------------------
 # 0d. 固件发布版本标识：此 fork 的 Kconfig 未启用 IMAGEOPT，CONFIG_VERSION_NUMBER
-#     会被 make defconfig 丢弃，因此直接在 include/version.mk 设默认值 r12。
+#     会被 make defconfig 丢弃，因此直接在 include/version.mk 设默认值 r13。
 # ---------------------------------------------------------
 VMF="include/version.mk"
+FW_VERSION="r13"
 if [ -f "$VMF" ]; then
   before=$(grep -c '^VERSION_NUMBER:=$(if $(VERSION_NUMBER),$(VERSION_NUMBER),SNAPSHOT)$' "$VMF" || true)
   if [ "$before" = "1" ]; then
-    sed -i 's/^VERSION_NUMBER:=$(if $(VERSION_NUMBER),$(VERSION_NUMBER),SNAPSHOT)$/VERSION_NUMBER:=$(if $(VERSION_NUMBER),$(VERSION_NUMBER),r12)/' "$VMF"
+    NEW_VLINE='VERSION_NUMBER:=$(if $(VERSION_NUMBER),$(VERSION_NUMBER),'"${FW_VERSION}"')'
+    sed -i -E "s|^VERSION_NUMBER:=.*,SNAPSHOT[)]\$|${NEW_VLINE}|" "$VMF"
   fi
-  grep -q 'VERSION_NUMBER),r12)' "$VMF" || { echo "::error::版本号 r12 注入失败"; exit 1; }
-  echo "✅ 固件版本号 -> r12"
+  grep -q "VERSION_NUMBER),${FW_VERSION})" "$VMF" || { echo "::error::版本号 ${FW_VERSION} 注入失败"; exit 1; }
+  echo "✅ 固件版本号 -> ${FW_VERSION}"
 else
-  echo "::error::未找到 $VMF，无法注入 r12 版本号"
+  echo "::error::未找到 $VMF，无法注入 ${FW_VERSION} 版本号"
   exit 1
 fi
 
@@ -103,11 +105,22 @@ fi
 CFG="package/base-files/files/bin/config_generate"
 
 if [ -f "$CFG" ]; then
-  sed -i "s/option timezone.*/option timezone 'CST-8'/" "$CFG"
-  sed -i "s/option zonename.*/option zonename 'Asia\/Shanghai'/" "$CFG"
-  echo "✅ config_generate 默认时区 -> CST-8 / Asia/Shanghai"
+  # 上游写的是 set system.@system[-1].timezone='GMT0' / .zonename='UTC'，
+  # 不是 option timezone 行；原来的 option 版 sed 匹配不到任何内容却返回 0，
+  # 导致默认时区一直是 UTC 且日志仍打印“已修改”。这里改为匹配真实行并强制校验。
+  if grep -q "set system\.@system\[-1\]\.timezone=" "$CFG" && grep -q "set system\.@system\[-1\]\.zonename=" "$CFG"; then
+    sed -i -E "s|^([[:space:]]*set system\.@system\[-1\]\.timezone=).*|\1'CST-8'|" "$CFG"
+    sed -i -E "s|^([[:space:]]*set system\.@system\[-1\]\.zonename=).*|\1'Asia/Shanghai'|" "$CFG"
+    grep -q "set system\.@system\[-1\]\.timezone='CST-8'" "$CFG" || { echo "::error::config_generate 时区 CST-8 修改失败"; exit 1; }
+    grep -q "set system\.@system\[-1\]\.zonename='Asia/Shanghai'" "$CFG" || { echo "::error::config_generate zonename Asia/Shanghai 修改失败"; exit 1; }
+    echo "✅ config_generate 默认时区 -> CST-8 / Asia/Shanghai"
+  else
+    echo "::error::config_generate 未找到预期的 timezone/zonename 行，无法设置默认时区"
+    exit 1
+  fi
 else
-  echo "::warning::未找到 $CFG，跳过默认值修改"
+  echo "::error::未找到 $CFG，无法设置默认时区"
+  exit 1
 fi
 
 # ---------------------------------------------------------
