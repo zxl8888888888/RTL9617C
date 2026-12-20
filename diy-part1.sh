@@ -286,7 +286,7 @@ old_dep = "DEPENDS:=$(RUST_ARCH_DEPENDS) "
 if old_dep not in s:
     print("::error::fttr/Makefile 的 DEPENDS 与预期不符，无法解除 USE_RUST_TOOLCHAIN 限制")
     sys.exit(1)
-s = s.replace(old_dep, "DEPENDS:=@aarch64 ", 1)
+s = s.replace(old_dep, "DEPENDS:=@(aarch64) ", 1)
 
 old_bd = "PKG_BUILD_DEPENDS:=rust/host\n"
 if old_bd in s:

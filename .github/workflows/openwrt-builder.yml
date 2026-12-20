@@ -353,6 +353,18 @@ jobs:
           fi
         } >> .config
 
+        # TYFZA1 四款显式勾选 FTTR 三件套，不依赖 select 链路；
+        # 若 fttr/Makefile 未适配成功，defconfig 会静默剔除并在后面被拦截。
+        case "${PROFILE}" in
+          tianyi_tyfza1_*)
+            sed -i -E '/^CONFIG_PACKAGE_(openwrt-fttr|luci-app-fttr|kmod-tyfza1-cane-fpga)=/d' .config
+            printf '%s\n' \
+              'CONFIG_PACKAGE_openwrt-fttr=y' \
+              'CONFIG_PACKAGE_luci-app-fttr=y' \
+              'CONFIG_PACKAGE_kmod-tyfza1-cane-fpga=y' >> .config
+            ;;
+        esac
+
         # 写前自检：这些符号在 .config 里必须各有且只有 1 处。
         # 重复会让 kconfig 按「最后一个生效」，含义完全不可控。
         echo "--- 追加后符号唯一性检查 ---"
@@ -429,6 +441,10 @@ jobs:
               for _p in openwrt-fttr luci-app-fttr kmod-tyfza1-cane-fpga; do
                 if ! grep -q "^CONFIG_PACKAGE_${_p}=y" .config; then
                   echo "::error::TYFZA1 缺少 FTTR 包: ${_p}（检查 fttr/Makefile 的 Rust 依赖与 diy-part1.sh 适配）"
+                  echo "--- defconfig 告警 ---"
+                  grep -iE "recursive|warning|conflict" "${DC_LOG}" | tail -20 | sed 's/^/  /' || true
+                  echo "--- .config 中 FTTR/平台符号 ---"
+                  grep -E "PACKAGE_(openwrt-fttr|luci-app-fttr|kmod-tyfza1-cane-fpga)|FTTR_PLATFORM" .config | head -20 | sed 's/^/  /' || true
                   exit 1
                 fi
               done

@@ -18,6 +18,69 @@
 set -euo pipefail
 
 # ---------------------------------------------------------
+# 0. openwrt-fttr 编译适配（patch 所有副本）
+#
+# feeds/rtl9617c 子模块会在 workflow 的 "Update feeds" 阶段才被递归拉出，
+# diy-part1.sh 运行得更早，只能改到 workspace 里的 fttr_core-feed 副本；
+# 真正被包索引扫描到的是 feeds/rtl9617c/openwrt-fttr，这里再统一打一遍。
+#
+# 上游 fttr/Makefile 的 DEPENDS 使用 $(RUST_ARCH_DEPENDS)，其中带
+# @!USE_RUST_TOOLCHAIN；OpenWrt 默认 RUST_TOOLCHAIN_PREBUILT 会置
+# USE_RUST_TOOLCHAIN=y，导致 defconfig 静默剔除 openwrt-fttr 及依赖它的
+# luci-app-fttr，rootfs 组装时报 no such package。构建环境已用 rustup 装好
+# cargo + aarch64-unknown-linux-musl，这里改为直接用宿主 rustup 工具链。
+# ---------------------------------------------------------
+for FTTR_MK in \
+  "feeds/rtl9617c/openwrt-fttr/fttr/Makefile" \
+  "feeds/fttr_core/fttr/Makefile" \
+  "${GITHUB_WORKSPACE:-..}/fttr_core-feed/fttr/Makefile"
+do
+  [ -f "$FTTR_MK" ] || continue
+  python3 - "$FTTR_MK" <<'PY'
+import sys
+
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+
+if "PKG_NAME:=openwrt-fttr" not in s:
+    print("::error::%s 不是预期的 openwrt-fttr 包" % p)
+    sys.exit(1)
+
+if "RTL9617C_HOST_CARGO" in s and "@!USE_RUST_TOOLCHAIN" not in s:
+    print("✅ 已适配: %s" % p)
+    sys.exit(0)
+
+old_dep = "DEPENDS:=$(RUST_ARCH_DEPENDS) "
+if old_dep not in s:
+    print("::error::%s 的 DEPENDS 与预期不符，无法解除 USE_RUST_TOOLCHAIN 限制" % p)
+    sys.exit(1)
+s = s.replace(old_dep, "DEPENDS:=@(aarch64) ", 1)
+
+old_bd = "PKG_BUILD_DEPENDS:=rust/host\n"
+if old_bd in s:
+    s = s.replace(old_bd, "PKG_BUILD_DEPENDS:=\n", 1)
+
+anchor = "include $(TOPDIR)/feeds/packages/lang/rust/rust-package.mk\n"
+if anchor not in s:
+    print("::error::%s 缺少 rust-package.mk include" % p)
+    sys.exit(1)
+inject = (
+    anchor
+    + "\n"
+    + "# RTL9617C 构建适配：使用宿主 rustup 工具链（含 aarch64-unknown-linux-musl）\n"
+    + "RTL9617C_HOST_CARGO:=$(firstword $(wildcard $(HOME)/.cargo/bin/cargo) $(shell command -v cargo 2>/dev/null))\n"
+    + "ifeq ($(RTL9617C_HOST_CARGO),)\n"
+    + "  $(error openwrt-fttr 需要宿主 cargo（rustup + aarch64-unknown-linux-musl）)\n"
+    + "endif\n"
+    + "CARGO_PKG_VARS+= RUSTC=$(dir $(RTL9617C_HOST_CARGO))rustc PATH=$(dir $(RTL9617C_HOST_CARGO)):$(PATH)\n"
+)
+s = s.replace(anchor, inject, 1)
+open(p, "w", encoding="utf-8").write(s)
+print("✅ 已适配 fttr/Makefile: %s" % p)
+PY
+done
+
+# ---------------------------------------------------------
 # 0. 仅保留 m-os 主题：去掉 luci-light 对 luci-theme-bootstrap 的强制依赖
 #    （配置中已写 CONFIG_PACKAGE_luci-theme-bootstrap is not set）
 # ---------------------------------------------------------
