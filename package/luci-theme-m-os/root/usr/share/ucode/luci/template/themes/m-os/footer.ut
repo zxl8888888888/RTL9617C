@@ -5,7 +5,7 @@
 <script src="{{ media }}/app-shell.js?v=20261216-r15"></script>
 <script src="{{ media }}/notices.js?v=20261112-theme-polish2"></script>
 <script src="{{ media }}/layout.js?v=20261112-theme-mobile1"></script>
-<script src="{{ media }}/weather.js?v=20261220-r13"></script>
+<script src="{{ media }}/weather.js?v=20261220-r15"></script>
 {% endif %}
 <script src="{{ media }}/background.js?v=20261112-login-model1"></script>
 <script src="{{ media }}/liquid.js?v=20261107-appearance1"></script>

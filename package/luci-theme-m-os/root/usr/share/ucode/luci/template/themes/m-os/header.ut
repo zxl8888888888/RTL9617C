@@ -21,7 +21,7 @@ try {
 } catch (_) {}
 document.querySelector('meta[name="theme-color"]').content = document.documentElement.dataset.appearance === 'dark' ? '#090a0c' : '#edf0f4';
 </script>
-<link rel="stylesheet" href="{{ media }}/style.css?v=20261220-r13">
+<link rel="stylesheet" href="{{ media }}/style.css?v=20261220-r15">
 <link rel="stylesheet" href="{{ media }}/liquid.css?v=20261105-black-frost">
 <link rel="stylesheet" href="{{ media }}/refine.css?v=20261113-theme-dashboard1">
 {% if (node?.css): %}<link rel="stylesheet" href="{{ resource }}/{{ node.css }}">{% endif %}
