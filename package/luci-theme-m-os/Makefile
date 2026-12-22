@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-theme-m-os
 PKG_VERSION:=1.2.3
-PKG_RELEASE:=15
+PKG_RELEASE:=16
 PKG_LICENSE:=Apache-2.0
 PKGARCH:=all
 
@@ -43,7 +43,7 @@ define Package/luci-theme-m-os/install
 	$(INSTALL_DATA) ./root/www/luci-static/m-os/*.js $(1)/www/luci-static/m-os/
 	$(INSTALL_DATA) ./root/www/luci-static/m-os/*.png $(1)/www/luci-static/m-os/
 	$(INSTALL_DIR) $(1)/www/luci-static/resources/view/m-os
-	$(INSTALL_DATA) ./root/www/luci-static/resources/view/m-os/home.js $(1)/www/luci-static/resources/view/m-os/
+	$(INSTALL_DATA) ./root/www/luci-static/resources/view/m-os/home-mos.js $(1)/www/luci-static/resources/view/m-os/
 	$(INSTALL_DIR) $(1)/www/luci-static/resources/icons
 	$(INSTALL_DATA) ./root/www/luci-static/resources/icons/*.svg $(1)/www/luci-static/resources/icons/
 	$(INSTALL_DIR) $(1)/usr/share/ucode/luci/template/themes/m-os
@@ -63,6 +63,7 @@ define Package/luci-theme-m-os/install
 	$(INSTALL_DIR) $(1)/usr/share/m-os
 	$(INSTALL_DATA) ./root/usr/share/m-os/update-ca.pem $(1)/usr/share/m-os/update-ca.pem
 	$(INSTALL_DIR) $(1)/etc/uci-defaults
+	$(INSTALL_BIN) ./root/etc/uci-defaults/98-prune-themes $(1)/etc/uci-defaults/
 	$(INSTALL_BIN) ./root/etc/uci-defaults/99-m-os $(1)/etc/uci-defaults/
 endef
 

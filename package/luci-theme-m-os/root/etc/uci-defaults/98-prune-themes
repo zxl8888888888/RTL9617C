@@ -1,0 +1,10 @@
+#!/bin/sh
+# R16f (m-os): delete every legacy LuCI theme choice except m-os.
+# luci.themes entries survive sysupgrade even when their theme packages are
+# removed from the new image, so prune the UCI choices explicitly.
+for t in $(uci -q show luci.themes 2>/dev/null | sed -n 's/^luci\.themes\.\([^.=]*\)=.*/\1/p'); do
+	[ "$t" = "m_os" ] || uci -q delete "luci.themes.$t"
+done
+uci set luci.themes.m_os='/luci-static/m-os'
+uci commit luci
+exit 0

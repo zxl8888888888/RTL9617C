@@ -699,8 +699,8 @@ return view.extend({
  },
  renderProduct:function(d){
   this.replace('product',{board:d.board,profile:d.profile,product:d.product,uptime:Math.floor((d.system.uptime||0)/60)},()=>{
-   const img=d.product?E('img',{class:'m-product-image',decoding:'async',width:128,height:110,src:L.media('products/'+d.product),alt:text(d.board.model)}):node('div','m-generic-device','▤');
-   if(d.product)img.addEventListener('error',()=>img.replaceWith(node('div','m-generic-device','▤')),{once:true});
+   const img=d.product?E('img',{class:'m-product-image',decoding:'async',width:128,height:110,src:L.media('products/'+d.product),alt:text(d.board.model)}):E('img',{class:'m-product-image m-product-apple',decoding:'async',width:128,height:112,src:L.media('brand.png')+'?v=20261222-r16',alt:'m-os'});
+   img.addEventListener('error',()=>img.replaceWith(node('div','m-generic-device','▤')),{once:true});
    return node('section','m-card m-product',[
     img,node('div','m-product-copy',[
      node('span','m-product-kicker',d.profile==='n5000'?'双网口路由器 · USB 3.2':'本地网关'),

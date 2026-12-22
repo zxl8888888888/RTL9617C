@@ -1,13 +1,12 @@
 #!/bin/sh
-# Permanently select the m-os theme and drop stale/extra theme choices.
-uci -q delete luci.themes.MYOS_NEW
-uci -q delete luci.themes.MYOS
-uci -q delete luci.themes.MWRT
-uci -q delete luci.themes.Bootstrap
-uci -q delete luci.themes.BootstrapDark
-uci -q delete luci.themes.BootstrapLight
+# Select m-os after first boot / sysupgrade. UCI option names cannot contain
+# a hyphen, so the option key is m_os; the System UI renders it as m-os.
+for t in $(uci -q show luci.themes 2>/dev/null | sed -n 's/^luci\.themes\.\([^.=]*\)=.*/\1/p'); do
+	[ "$t" = "m_os" ] || uci -q delete "luci.themes.$t"
+done
 uci set luci.themes.m_os='/luci-static/m-os'
-uci set luci.main.mediaurlbase='/luci-static/m-os'
+current="$(uci -q get luci.main.mediaurlbase)"
+[ -n "$current" ] && [ -d "/www$current" ] || uci set luci.main.mediaurlbase='/luci-static/m-os'
 uci set luci.main.resourcebase='/luci-static/resources'
 uci commit luci
 exit 0

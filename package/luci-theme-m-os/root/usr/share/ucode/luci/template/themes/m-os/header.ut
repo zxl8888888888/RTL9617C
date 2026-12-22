@@ -10,8 +10,8 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f5f5f7">
 <title>m-os · {{ entityencode(board.hostname ?? 'OpenWrt') }}</title>
-<link rel="icon" type="image/png" href="{{ media }}/brand.png?v=20261216-r15">
-<link rel="apple-touch-icon" href="{{ media }}/brand.png?v=20261216-r15">
+<link rel="icon" type="image/png" href="{{ media }}/brand.png?v=20261222-r16">
+<link rel="apple-touch-icon" href="{{ media }}/brand.png?v=20261222-r16">
 <script>
 document.documentElement.dataset.glass = matchMedia('(prefers-contrast:more), (prefers-reduced-transparency:reduce)').matches ? 'solid' : 'frosted';
 document.documentElement.dataset.appearance = 'light';
@@ -21,7 +21,7 @@ try {
 } catch (_) {}
 document.querySelector('meta[name="theme-color"]').content = document.documentElement.dataset.appearance === 'dark' ? '#090a0c' : '#edf0f4';
 </script>
-<link rel="stylesheet" href="{{ media }}/style.css?v=20261220-r15">
+<link rel="stylesheet" href="{{ media }}/style.css?v=20261222-r16">
 <link rel="stylesheet" href="{{ media }}/liquid.css?v=20261105-black-frost">
 <link rel="stylesheet" href="{{ media }}/refine.css?v=20261113-theme-dashboard1">
 {% if (node?.css): %}<link rel="stylesheet" href="{{ resource }}/{{ node.css }}">{% endif %}
@@ -33,18 +33,12 @@ document.querySelector('meta[name="theme-color"]').content = document.documentEl
 {% if (!blank_page): %}
 <a class="m-skip" href="#maincontent">跳至内容</a>
 <aside class="m-sidebar" id="m-sidebar" aria-label="主导航">
- <a class="m-brand" href="{{ dispatcher.build_url('admin/myos') }}"><img class="m-brand-mark" src="{{ media }}/brand.png?v=20261216-r15" alt="m-os"><span>m-os</span></a>
+ <a class="m-brand" href="{{ dispatcher.build_url('admin/myos') }}"><img class="m-brand-mark" src="{{ media }}/brand.png?v=20261222-r16" alt="m-os"><span>m-os</span></a>
  <div class="m-sidebar-device">{{ entityencode(board.model ?? 'OpenWrt') }}</div>
   <a class="m-home" href="{{ dispatcher.build_url('admin/myos') }}"><span class="m-nav-icon">⌂</span>首页</a>
  <nav id="m-menu"><p class="m-muted">正在载入导航…</p></nav>
- <div class="m-sidebar-bottom">
-  <button id="m-weather" type="button" class="m-sidebar-weather" data-weather-url="{{ dispatcher.build_url('admin/myos/weather') }}" title="点击刷新本地天气" aria-label="本地天气">
-   <span class="m-weather-main"><span class="m-weather-icon" id="m-weather-icon">☁</span><strong class="m-weather-temp" id="m-weather-temp">--°</strong><span class="m-weather-text" id="m-weather-text">本地天气</span></span>
-   <span class="m-weather-meta" id="m-weather-meta">正在获取…</span>
-   <span class="m-weather-updated" id="m-weather-updated"></span>
-  </button>
-  <div><span class="m-version">{{ entityencode(board.release?.version ?? '') }}</span><small>m-os · LuCI</small></div>
- </div>
+ <div class="m-sidebar-weather" id="m-sidebar-weather" aria-live="polite"></div>
+ <div class="m-sidebar-bottom"><span class="m-version">{{ entityencode(board.release?.version ?? '') }}</span><small>m-os · LuCI</small></div>
 </aside>
 <button id="m-scrim" class="m-scrim" aria-label="关闭导航" hidden></button>
 <div class="m-workspace">
