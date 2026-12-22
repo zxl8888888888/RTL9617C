@@ -212,9 +212,11 @@ clone() {  # clone <url> <dir> [branch]
 # 1) fengUi/PonWRT-TYFZA1-FTTR：只保留 tyfza1-fttr-olt（当前默认关闭，
 #    留着方便切换）。它与下面两个包都会装 luci-app-fttr.json，不能同时开；
 #    其余 4 个目录要么不是独立 OpenWrt 包，要么与新 feed 同名，全部清掉。
-# 2) LazuliKao/openwrt-fttr @ feat/tianyi-tyfza1：Rust 后端 + TYFZA1 FPGA 驱动
-# 3) crysister/luci-app-rtl9617c-fttr @ package：配套 LuCI 控制中心
-# 这两个分支正是 crysister/rtl9617c-packages 里的子模块指向版本。
+# 2) LazuliKao/openwrt-fttr @ main：Rust 后端 + TYFZA1 FPGA 驱动
+# 配套 LuCI（crysister/luci-app-rtl9617c-fttr）已由 rtl9617c feed 的子模块
+# luci-app-fttr 提供。不要再单独 src-link 该仓库根目录：那里本身就是一个
+# package（根目录直接是 Makefile），不是 feed，会导致 feeds update 生成
+# .files-packageinfo.mk 失败（target pattern contains no '%'），进而被静默忽略。
 # ---------------------------------------------------------
 FTTR_FEED="${GITHUB_WORKSPACE:-$PWD}/fttr-feed"
 if [ ! -d "$FTTR_FEED" ]; then
@@ -312,21 +314,6 @@ print("✅ 已适配 fttr/Makefile：openwrt-fttr 改用宿主 rustup 工具链�
 PY
 else
   echo "::error::$FTTR_MK 不存在"
-  exit 1
-fi
-
-FTTR_LUCI_FEED="${GITHUB_WORKSPACE:-$PWD}/fttr_luci-feed"
-if ! clone https://github.com/crysister/luci-app-rtl9617c-fttr.git "$FTTR_LUCI_FEED" package; then
-  echo "::error::luci-app-rtl9617c-fttr (package) 拉取失败"
-  exit 1
-fi
-if [ -f "$FTTR_LUCI_FEED/Makefile" ]; then
-  if ! grep -q 'src-link fttr_luci ' feeds.conf.default; then
-    echo "src-link fttr_luci $FTTR_LUCI_FEED" >> feeds.conf.default
-    echo "✅ 已追加 FTTR LuCI feed: $FTTR_LUCI_FEED"
-  fi
-else
-  echo "::error::$FTTR_LUCI_FEED/Makefile 不存在"
   exit 1
 fi
 

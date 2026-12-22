@@ -1,0 +1,21 @@
+#!/bin/sh
+# PT1570-H10-CT is an XG-PON ONT (the original UBI config says
+# RdpaWanTyp=XGPON1).  The shared /etc/config/pon default is epon-d10g, so a
+# fresh flash / reset config otherwise leaves the PON at a mode that never
+# registers.  Pin XG-PON once, mirroring 90-rtl9617c-pon-mode for TYFCA1,
+# and respect an operator's later mode choice via mode_pinned.
+board=$(cat /tmp/sysinfo/board_name 2>/dev/null)
+case "$board" in
+youhua,pt1570-h10-ct-2p5g)
+	uci -q get pon.pon >/dev/null || exit 0
+	[ "$(uci -q get pon.pon.mode_pinned)" = "1" ] && exit 0
+	case "$(uci -q get pon.pon.mode)" in
+	''|epon-d10g)
+		uci -q set pon.pon.mode='xgpon'
+		;;
+	esac
+	uci -q set pon.pon.mode_pinned='1'
+	uci -q commit pon
+	;;
+esac
+exit 0
