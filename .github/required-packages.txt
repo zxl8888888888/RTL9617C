@@ -5,7 +5,7 @@
 #   !name               → 必须**不**启用（防撞车）
 #   # 开头 / 空行        → 忽略
 #
-# RTL9617C 全套原生 PON/PE/QoS-v2 + frpc + MYOS-NEW + Nikki
+# RTL9617C 全套原生 PON/PE/QoS-v2 + frpc + MYOS-NEW + OpenClash
 
 # ---------------------------------------------------------------
 # RTL9617C 原生 PON / PE 协处理器 / QoS-v2 硬件流控与 DPI
@@ -56,9 +56,9 @@ luci-i18n-package-manager-zh-cn
 luci-compat
 luci-lua-runtime
 ucode-mod-lua
-!dnsmasq-full
+dnsmasq-full
 !dnsmasq_full_ipset
-dnsmasq
+!dnsmasq
 ip-full
 luci-i18n-frpc-zh-cn
 luci-app-upnp
@@ -143,13 +143,13 @@ rtl9617c-iptv-msd
 luci-app-rtl9617c-status-temp
 
 # ---------------------------------------------------------------
-# MYOS-NEW UI 面板 / OpenWrt-nikki + 依赖
+# MYOS-NEW UI 面板 / OpenClash + 依赖
 # ---------------------------------------------------------------
 luci-theme-m-os
 !luci-theme-bootstrap
 !luci-theme-argon
-mihomo-meta
-yq
-nikki
-luci-app-nikki
-luci-i18n-nikki-zh-cn
+luci-app-openclash
+ruby
+ruby-yaml
+bash
+unzip

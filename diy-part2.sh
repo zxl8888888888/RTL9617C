@@ -124,19 +124,10 @@ else
 fi
 
 # ---------------------------------------------------------
-# 0b. Nikki 页面加载：apk 数据库直读版本 + rpcd ucode 进程内缓存；
-#     无 apk 数据库或解析失败时仍回退到原有 opkg/apk 命令。
+# 0b. r16d：OpenWrt-nikki 已移除（改用 OpenClash），原先针对
+#     luci-app-nikki 的 rpcd ucode 版本查询加速补丁（scripts/patch_nikki_load.py）
+#     一并删除。此处不再做 Nikki 相关校验。
 # ---------------------------------------------------------
-NIKKI_UC="feeds/nikki/luci-app-nikki/root/usr/share/rpcd/ucode/luci.nikki"
-BUILDER_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-if [ -f "$NIKKI_UC" ] && [ -f "$BUILDER_ROOT/scripts/patch_nikki_load.py" ]; then
-  python3 "$BUILDER_ROOT/scripts/patch_nikki_load.py" "$NIKKI_UC"
-  grep -q 'package_version_from_apk' "$NIKKI_UC" || { echo "::error::Nikki 版本查询优化补丁失败"; exit 1; }
-  echo "✅ Nikki 页面版本查询优化已应用"
-else
-  echo "::error::未找到 Nikki ucode 或补丁脚本"
-  exit 1
-fi
 
 echo "=========================================="
 echo "默认值定制：时区 (diy-part2.sh)"
@@ -144,10 +135,10 @@ echo "=========================================="
 
 # ---------------------------------------------------------
 # 0d. 固件发布版本标识：此 fork 的 Kconfig 未启用 IMAGEOPT，CONFIG_VERSION_NUMBER
-#     会被 make defconfig 丢弃，因此直接在 include/version.mk 设默认值 r16c。
+#     会被 make defconfig 丢弃，因此直接在 include/version.mk 设默认值 r16d。
 # ---------------------------------------------------------
 VMF="include/version.mk"
-FW_VERSION="r16c"
+FW_VERSION="r16d"
 if [ -f "$VMF" ]; then
   before=$(grep -c '^VERSION_NUMBER:=$(if $(VERSION_NUMBER),$(VERSION_NUMBER),SNAPSHOT)$' "$VMF" || true)
   if [ "$before" = "1" ]; then

@@ -8,7 +8,7 @@
 #   把 crysister/rtl9617c-immortalwrt（默认 master 分支，也兼容 lyq1996/rtl9617c-openwrt refactor）编成固件，内置常用插件组合：
 #     - RTL9617C 全套原生 PON / PE / QoS-v2 / FXS / WFO（来自 feeds/rtl9617c）
 #     - luci-app-frpc + frpc（官方 luci / packages feed）
-#     - MYOS-NEW UI 面板；OpenWrt-nikki（Mihomo）
+#     - MYOS-NEW UI 面板；OpenClash（Clash 透明代理）
 #
 
 set -o pipefail
@@ -36,12 +36,13 @@ for p in luci-theme-m-os; do
 done
 
 # ---------------------------------------------------------
-# OpenWrt-nikki feed（Mihomo 透明代理）
+# OpenClash（Clash 透明代理，r16d 起替换 OpenWrt-nikki）
+#
+# 引入方式见下方「插件开关」的 ADD_OPENCLASH：clone vernesong/OpenClash 后
+# 把 luci-app-openclash 移到 package/custom/。这里不再追加 nikki feed。
+# 注意：OpenClash 不随包内置 clash 内核，首次在 LuCI 启用时由
+#       /usr/share/openclash/openclash_core.sh 联网下载。
 # ---------------------------------------------------------
-if ! grep -q '^src-git nikki ' feeds.conf.default; then
-  echo 'src-git nikki https://github.com/nikkinikki-org/OpenWrt-nikki.git;main' >> feeds.conf.default
-  echo "✅ 已追加 Nikki feed"
-fi
 
 echo "=========================================="
 echo "拉取可选插件 (diy-part1.sh - RTL9617C)"
@@ -335,7 +336,7 @@ fi
 # 插件开关
 # ---------------------------------------------------------
 ADD_PASSWALL2=false     # luci-app-passwall2
-ADD_OPENCLASH=false     # luci-app-openclash ⚠ 依赖 Ruby/Rust，编译极慢
+ADD_OPENCLASH=true      # luci-app-openclash（r16d 起默认启用；依赖 Ruby，编译较慢）
 ADD_MOSDNS=false        # luci-app-mosdns
 ADD_LUCKY=false         # luci-app-lucky（DDNS + socat）
 
@@ -351,10 +352,16 @@ fi
 # openclash
 # ---------------------------------------------------------
 if [ "$ADD_OPENCLASH" = "true" ]; then
-  echo "::warning::OpenClash 会触发 Ruby/Rust 编译，耗时极长"
+  echo "--- 引入 OpenClash（依赖 ruby / ruby-yaml / dnsmasq-full，编译较慢）---"
+  rm -rf "$PKG_DIR/OpenClash" "$PKG_DIR/luci-app-openclash"
   clone https://github.com/vernesong/OpenClash "$PKG_DIR/OpenClash" master
-  mv "$PKG_DIR/OpenClash/luci-app-openclash" "$PKG_DIR/luci-app-openclash" 2>/dev/null
+  if [ ! -f "$PKG_DIR/OpenClash/luci-app-openclash/Makefile" ]; then
+    echo "::error::OpenClash 仓库结构变化，找不到 luci-app-openclash/Makefile"
+    exit 1
+  fi
+  mv "$PKG_DIR/OpenClash/luci-app-openclash" "$PKG_DIR/luci-app-openclash"
   rm -rf "$PKG_DIR/OpenClash"
+  echo "✅ 已引入: package/custom/luci-app-openclash"
 fi
 
 # ---------------------------------------------------------
