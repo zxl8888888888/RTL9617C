@@ -43,7 +43,10 @@ echo "=========================================="
 # 修复 crysister/rtl9617c-immortalwrt 上游 image/Makefile 中的包名拼写错误：
 # net/conntrack-tools 只产出 conntrack / conntrackd，没有名为 conntrack-tools 的包，
 # 在 PER_DEVICE_ROOTFS=y 下会导致最后 apk 组装 rootfs 报 "conntrack-tools (no such package)"。
-IMG_MK="target/linux/rtl9617c/image/Makefile"
+# 上游 crysister master 已把 target/linux/rtl9617c 改名为 target/linux/taurus，
+# 两个名字都探测，旧的 lyq1996 源码树仍然可用。
+IMG_MK="target/linux/taurus/image/Makefile"
+[ -f "$IMG_MK" ] || IMG_MK="target/linux/rtl9617c/image/Makefile"
 if [ -f "$IMG_MK" ] && grep -qw 'conntrack-tools' "$IMG_MK"; then
   sed -i 's/\bconntrack-tools\b/conntrack/g' "$IMG_MK"
   echo "✅ 已修正 $IMG_MK 中的 conntrack-tools -> conntrack"
@@ -248,6 +251,10 @@ if ! clone https://github.com/LazuliKao/openwrt-fttr.git "$FTTR_CORE_FEED" main;
   exit 1
 fi
 if [ -f "$FTTR_CORE_FEED/fttr/Makefile" ] && [ -f "$FTTR_CORE_FEED/tyfza1-cane-fpga/Makefile" ]; then
+  # 上游把 target 改名 taurus 后，feed 里写死的 TARGET_rtl9617c 不再成立，
+  # defconfig 会静默剔除 openwrt-fttr / kmod-tyfza1-cane-fpga。这里补双目标兼容。
+  sed -i 's/\bTARGET_rtl9617c\b/TARGET_taurus || TARGET_rtl9617c/g' "$FTTR_CORE_FEED/fttr/Makefile"
+  sed -i 's/@TARGET_rtl9617c/@(TARGET_taurus||TARGET_rtl9617c)/g' "$FTTR_CORE_FEED/tyfza1-cane-fpga/Makefile"
   if ! grep -q 'src-link fttr_core ' feeds.conf.default; then
     echo "src-link fttr_core $FTTR_CORE_FEED" >> feeds.conf.default
     echo "✅ 已追加 FTTR core feed: $FTTR_CORE_FEED"
