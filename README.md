@@ -2,7 +2,7 @@
 
 用 GitHub Actions 编译 **Realtek RTL9617C（Taurus）** 10G-PON 光猫的原生 OpenWrt 固件（Linux 6.18）。
 
-默认使用 [`crysister/rtl9617c-immortalwrt`](https://github.com/crysister/rtl9617c-immortalwrt)（ImmortalWrt 树，默认分支 `master`）作为编译源码，同时兼容切换至上游 [`lyq1996/rtl9617c-openwrt`](https://github.com/lyq1996/rtl9617c-openwrt)（原生 OpenWrt，分支 `refactor`）；两者均已内置 [`crysister/rtl9617c-packages`](https://github.com/crysister/rtl9617c-packages) 聚合源。本仓库在保留 RTL9617C 全套原生硬件卸载的基础上，内置 frpc、UPnP、m-os 主题面板、OAF 家长控制、OpenWrt-nikki（Mihomo）等常用组件与 IPTV 列表定制，并按机型硬件能力裁剪 WiFi / FXS / FTTR 功能包，与 Airoha AN758x 仓库（[`jsntit/Actions-OpenWrt-Pon`](https://github.com/jsntit/Actions-OpenWrt-Pon)）完全解耦，独立享有 10 GB Actions 缓存与独立 Release 管理。
+默认使用 [`crysister/rtl9617c-immortalwrt`](https://github.com/crysister/rtl9617c-immortalwrt)（ImmortalWrt 树，默认分支 `master`）作为编译源码，同时兼容切换至上游 [`lyq1996/rtl9617c-openwrt`](https://github.com/lyq1996/rtl9617c-openwrt)（原生 OpenWrt，分支 `refactor`）；两者均已内置 [`crysister/rtl9617c-packages`](https://github.com/crysister/rtl9617c-packages) 聚合源。本仓库在保留 RTL9617C 全套原生硬件卸载的基础上，内置 frpc、UPnP、m-os 主题面板、OpenWrt-nikki（Mihomo）等常用组件与 IPTV 列表定制，并按机型硬件能力裁剪 WiFi / FXS / FTTR 功能包，与 Airoha AN758x 仓库（[`jsntit/Actions-OpenWrt-Pon`](https://github.com/jsntit/Actions-OpenWrt-Pon)）完全解耦，独立享有 10 GB Actions 缓存与独立 Release 管理。
 
 一共三个 workflow，各管一件事：
 
@@ -85,12 +85,15 @@
 | 组件 | 本体 / 关键依赖 | 来源说明 |
 |---|---|---|
 | `luci-theme-m-os` | `luci-base`、`luci-compat`、`rpcd-mod-luci`、`curl`、`flock` 等 | 本仓库 `package/luci-theme-m-os`，固件唯一主题（bootstrap / argon 均禁用） |
-| `luci-app-oaf` / `oaf-feature` | `appfilter`、`kmod-oaf` | 本仓库 `package/OpenAppFilter`（OAF 7.0.3，含家长控制/上网审计） |
 | `luci-app-nikki` | `nikki`、`mihomo-meta`、`yq` | `nikkinikki-org/OpenWrt-nikki` feed（`diy-part1.sh` 追加） |
 | `luci-app-frpc` | `frpc` | 官方 OpenWrt `luci` / `packages` feed |
 | `luci-app-upnp` | `miniupnpd` | 官方 OpenWrt `luci` / `packages` feed |
 
 > ZeroTier 已从本分支移除（`required-packages.txt` 中显式要求 `!zerotier` / `!luci-app-zerotier` 防误装）。
+
+> **r16c 已移除 OAF 家长控制**（`appfilter` / `kmod-oaf` / `luci-app-oaf` / `oaf-feature`）。实机取证确认 OAF 会破坏转发面：WAN1 优先时 `accept_to_wan` 链的 `ct state invalid` 丢包占转发包 57%，且 `lan1` 发包量是 `pon0` 收包量的 6~14 倍（内部重复发包）；卸载 OAF 后两项分别归 0 与 0.991。其 `fwx.config` 的 `disable_hnat=1` 还会每次开机把 `flow_offloading` / `flow_offloading_hw` / `fullcone` 写为 0，抹掉硬件流卸载。
+>
+> 同时新增 `files/etc/uci-defaults/97-rtl9617c-flow-offload`：上游 `firewall.config` 的 `config defaults` 里没有这三个选项，fw4 默认全为 0，故固件首次启动时显式开启。PT1500-H01 实测开启后 FE 引擎 `bindings=5 flows=226 installs=748 rejected=0`，60 秒 `invalid` 丢包 +1，下行比值 0.989，CPU 95% idle。
 
 ### 3. IPTV 与组播说明
 
@@ -112,8 +115,8 @@
 | `.github/required-packages.txt` | `defconfig` 后的必选包与禁装包（`!` 前缀）硬校验清单 |
 | `configs/rtl9617c.config` | RTL9617C 基准配置（公共套件 + 中文 LuCI + 附加插件组合） |
 | `configs/release.config` | 额外网络增强包（BBR / CAKE / flow offload / WireGuard / tproxy / UPnP 等），自动叠加 |
-| `diy-part1.sh` | 复制本地 m-os / OAF 包到 `package/`、追加 Nikki 与 FTTR feeds；修正 `image/Makefile` 并按机型注入 FXS / FTTR 功能包 |
-| `diy-part2.sh` | 移除 bootstrap 依赖、映射 m-os 主题名、应用 Nikki 版本补丁、注入固件版本 `r16b` 与默认时区 `Asia/Shanghai`、校验 `files/www/iptv.m3u8` |
+| `diy-part1.sh` | 复制本地 m-os 包到 `package/`、追加 Nikki 与 FTTR feeds；修正 `image/Makefile` 并按机型注入 FXS / FTTR 功能包 |
+| `diy-part2.sh` | 移除 bootstrap 依赖、映射 m-os 主题名、应用 Nikki 版本补丁、注入固件版本 `r16c` 与默认时区 `Asia/Shanghai`、校验 `files/www/iptv.m3u8` |
 | `files/www/iptv.m3u8` | 自定义 IPTV 直播列表，打包至固件 `/www/iptv.m3u8` |
 | `.config` | 旧版兜底配置；workflow 的 `config_file=auto` 会优先使用 `configs/rtl9617c.config` |
 
@@ -127,7 +130,7 @@
 |---|---|
 | 时区 | 修改 `config_generate` 的 `set system.@system[-1].timezone/zonename` 为 **Asia/Shanghai (`CST-8`)** 并强制校验 |
 | IPTV 列表 | 校验并带入 `/www/iptv.m3u8` |
-| 固件版本号 | 由 `diy-part2.sh` 注入 `include/version.mk`，`DISTRIB_RELEASE='r16b'` |
+| 固件版本号 | 由 `diy-part2.sh` 注入 `include/version.mk`，`DISTRIB_RELEASE='r16c'` |
 | 默认 LAN / 主机名 | 保持上游默认（`192.168.1.1` / `OpenWrt`） |
 | CPU 默认频率 | 遵循上游首启脚本默认锁定 **1000 MHz**（稳定性优先，可在 LuCI 中按需调整 OPP 档位） |
 

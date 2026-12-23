@@ -5,7 +5,7 @@
 #   !name               → 必须**不**启用（防撞车）
 #   # 开头 / 空行        → 忽略
 #
-# RTL9617C 全套原生 PON/PE/QoS-v2 + frpc + MYOS-NEW + OAF + Nikki
+# RTL9617C 全套原生 PON/PE/QoS-v2 + frpc + MYOS-NEW + Nikki
 
 # ---------------------------------------------------------------
 # RTL9617C 原生 PON / PE 协处理器 / QoS-v2 硬件流控与 DPI
@@ -143,15 +143,11 @@ rtl9617c-iptv-msd
 luci-app-rtl9617c-status-temp
 
 # ---------------------------------------------------------------
-# MYOS-NEW UI 面板 / OAF 家长控制 / OpenWrt-nikki + 依赖
+# MYOS-NEW UI 面板 / OpenWrt-nikki + 依赖
 # ---------------------------------------------------------------
 luci-theme-m-os
 !luci-theme-bootstrap
 !luci-theme-argon
-appfilter
-kmod-oaf
-luci-app-oaf
-oaf-feature
 mihomo-meta
 yq
 nikki

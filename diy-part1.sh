@@ -8,17 +8,24 @@
 #   把 crysister/rtl9617c-immortalwrt（默认 master 分支，也兼容 lyq1996/rtl9617c-openwrt refactor）编成固件，内置常用插件组合：
 #     - RTL9617C 全套原生 PON / PE / QoS-v2 / FXS / WFO（来自 feeds/rtl9617c）
 #     - luci-app-frpc + frpc（官方 luci / packages feed）
-#     - MYOS-NEW UI 面板；OAF 家长控制；OpenWrt-nikki（Mihomo）
+#     - MYOS-NEW UI 面板；OpenWrt-nikki（Mihomo）
 #
 
 set -o pipefail
 
 # ---------------------------------------------------------
-# 本地移植包：MYOS-NEW UI 面板 / OAF 家长控制 / OAF 特征库
+# 本地移植包：MYOS-NEW UI 面板
 # （源码来自 zxl8888888888/an7581-an7583）
+#
+# 注：OAF 家长控制（OpenAppFilter / oaf-feature）已于 r16c 彻底移除。
+#     实机取证确认 OAF 会破坏转发面：WAN1 优先时 accept_to_wan 的
+#     ct state invalid 丢包占转发包 57%，且 lan1 发包量是 pon0 收包量的
+#     6~14 倍（内部重复发包）；卸载 OAF 后两项分别归 0 与 0.991。
+#     其 fwx.config 的 disable_hnat=1 还会每次开机写入
+#     flow_offloading/hw/fullcone=0，抹掉硬件流卸载。
 # ---------------------------------------------------------
 REPO_ROOT="${GITHUB_WORKSPACE:-$(cd "$(dirname "$0")" && pwd)}"
-for p in OpenAppFilter oaf-feature luci-theme-m-os; do
+for p in luci-theme-m-os; do
   if [ ! -d "$REPO_ROOT/package/$p" ]; then
     echo "::error::缺少本地包目录 $REPO_ROOT/package/$p"
     exit 1

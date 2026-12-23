@@ -1,0 +1,37 @@
+#!/bin/sh
+#
+# r16c：默认开启 RTL9617C 硬件流卸载（软件 flow offload + 硬件 FE 流表 + fullcone NAT）
+#
+# 背景：上游 package/network/config/firewall/files/firewall.config 的 config defaults
+#       里没有 flow_offloading / flow_offloading_hw / fullcone 选项，fw4 默认全为 0，
+#       也就是说刷完固件硬件流卸载是关的，全部转发走 CPU 软转发。
+#       之前编入的 OAF 会通过 fwx.config 的 disable_hnat=1 + hnat.sh 每次开机
+#       显式写入这三个开关为 0；r16c 移除 OAF 后不再有人干预，但也没人打开它们。
+#
+# 实机验证（PT1500-H01 / youhua,pt1500-h01-2p5g，r16b，2026-12-23）：
+#   开启前：flowtable 规则 0 条，FE 引擎 flows=0 bindings=0
+#   开启后：flowtable 1 条（devices = lan1..lan4, pon0, pppoe-wan，flags offload），
+#           FE 引擎 bindings=5 flows=226 installs=748 deletes=522 rejected=0，
+#           60 秒 invalid 丢包 +1、accept +1233，下行比值 lan1_tx/pon0_rx = 0.989，
+#           光猫本机 ping 223.5.5.5 0% 丢包，lan1 rx_crc_err=0 ni_rx_dropped=0，CPU 95% idle。
+#   即硬件流卸载在本平台工作正常，故固件默认开启。
+#
+# 幂等：只在开关不为 1 时写入，重复执行不产生额外改动。
+
+changed=0
+for opt in flow_offloading flow_offloading_hw fullcone; do
+	cur=$(uci -q get "firewall.@defaults[0].${opt}")
+	if [ "$cur" != "1" ]; then
+		uci -q set "firewall.@defaults[0].${opt}=1"
+		changed=1
+	fi
+done
+
+if [ "$changed" = "1" ]; then
+	uci -q commit firewall
+	echo "r16c: 已开启 firewall 硬件流卸载（flow_offloading / flow_offloading_hw / fullcone）"
+else
+	echo "r16c: firewall 硬件流卸载开关已为开启状态，无需改动"
+fi
+
+exit 0
