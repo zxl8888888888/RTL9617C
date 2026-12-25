@@ -102,6 +102,14 @@
 >
 > OpenClash 另需 `ruby` / `ruby-yaml` / `bash` / `unzip`（r16c 固件里都没有，本次新增）。它**不随包内置 clash 内核**，首次在 LuCI 启用时由 `/usr/share/openclash/openclash_core.sh` 联网下载。
 
+> **r16e 按评审意见整改**（主题 1.2.3-r17）：
+> - 工具链缓存是否命中改由 `actions/cache/restore` 的 `cache-hit` 判断，不再用无 ref 的 REST 列表；`force_rebuild` 清理缓存时加 `ref=${GITHUB_REF}` 并精确匹配 key/ref，避免误删其他分支。
+> - 主题缓存从可预测 `/tmp` 文件迁入 root 所有、0700 的 `/var/run/luci-theme-m-os/`，用 `lstat` 校验 owner/type 与 0600 临时文件原子替换；主题安装锁也迁至该目录。
+> - 删除 SIM 云端名称查询的 RPC、缓存、首页自动/手动触发以及 `nradio_crypto` / `myos_nradio_app_crypto` 调用，不再向第三方发送 ICCID；本地 SIM 槽位只读展示保留。
+> - 删除不存在的产品图 / 登录视频映射及 `ultra-media.js`，产品区使用随包 `brand.png`。
+> - 两个 workflow 新增 `source_repo` 输入作为自定义源码 URL；`fork` 留空时仍默认旧 jsntit 镜像。主题 README 按 1.2.3-r17 重写版本记录。
+> - 随上游 target 改名，r16e 产物文件名为 `openwrt-taurus-generic-…`，不再用 `openwrt-rtl9617c-generic-…`。
+
 ### 3. IPTV 与组播说明
 
 - **已自带**：内核 `rtl9617c-fe` 硬件组播转发、PE 协处理器 IPTV 组播直发、`luci-app-rtl9617c-pon` 内置「IPTV & 组播」页面（查看 OLT 组播通道、开关网桥 IGMP snooping / querier），以及随 `files/` 打入固件的 `/www/iptv.m3u8`（访问 `http://192.168.1.1/iptv.m3u8`）。
