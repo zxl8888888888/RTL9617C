@@ -271,12 +271,6 @@ html[data-darkmode="true"] body.myos-new .oc{--text-on-primary:#102538}
 .myos-new .m-chart-line{stroke-width:2.5;stroke-dasharray:none;stroke-linecap:round;stroke-linejoin:round}
 .myos-new .m-chart-area{stroke:none}
 .myos-new .m-chart-gridline{stroke-dasharray:2 7;opacity:.65}
-.myos-new .m-video-backdrop{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;background:transparent}
-.myos-new .m-video-backdrop[hidden]{display:none}
-.myos-new .m-video-backdrop video{width:100%;height:100%;object-fit:cover;display:block}
-.myos-new.m-login-video .m-login{position:relative;z-index:1}
-.myos-new .m-video-backdrop:after{content:"";position:absolute;inset:0;background:rgba(234,242,255,.30)}
-:root[data-appearance="dark"] .myos-new .m-video-backdrop:after{background:rgba(8,9,11,.58)}
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
  :root .myos-new :is(.m-card,.m-sidebar,.m-toolbar,.m-login,.cbi-section,.cbi-section-node,.modal,.m-background-dialog,.m-client-dialog){
   backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:var(--m-surface)!important;
@@ -621,11 +615,6 @@ html[data-darkmode="true"] body.myos-new .oc{--text-on-primary:#102538}
  white-space:nowrap;
 }
 
-.myos-new.m-login-video .m-video-backdrop {
- opacity:0;
- transition:opacity 160ms var(--m-motion-ease,ease-out);
-}
-.myos-new.m-login-video .m-video-backdrop.m-video-ready {opacity:1}
 .myos-new .m-chart-line.up {stroke-dasharray:6 5}
 
 .myos-new .m-client-dialog .m-copy-status {

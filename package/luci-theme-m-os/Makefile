@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-theme-m-os
 PKG_VERSION:=1.2.3
-PKG_RELEASE:=16
+PKG_RELEASE:=17
 PKG_LICENSE:=Apache-2.0
 PKGARCH:=all
 
@@ -18,8 +18,8 @@ define Package/luci-theme-m-os
 endef
 
 define Package/luci-theme-m-os/description
- Independent m-os theme. Detects the running board and selects its product
- image at runtime. No model installation restrictions or network control hooks.
+ Independent m-os theme for LuCI. Provides the dashboard and read-only
+ status display without model installation restrictions or network hooks.
 endef
 
 define Build/Compile

@@ -248,7 +248,7 @@ return view.extend({
     Object.entries(data.signals||{}).forEach(([id,value])=>{
      const current={...value};
      ['rsrp','rsrq','sinr','operator','rat','band','band_summary','band_detail','carrier_aggregation',
-      'sim','sim_label','sim_name','sim_id','sim_name_status','pin','apn','pci','cell','arfcn','temperature',
+      'sim','sim_label','pin','apn','pci','cell','arfcn','temperature',
       'selected_sim','selected_sim_label','selected_sim_type'].forEach(key=>{current[key]=value[key]??null;});
      current.carriers=Array.isArray(value.carriers)?value.carriers:[];
      current.qos=value.qos||{};
@@ -256,7 +256,6 @@ return view.extend({
     });
     list(this.previous?.modems).forEach(m=>{if(!signals[m.id])signals[m.id]={rsrp:null,rsrq:null,sinr:null,carriers:[]};});
     this.liveSignals=signals;
-    this.refreshSimNames({...this.previous,modems:list(this.previous?.modems).map(m=>({...m,...signals[m.id]}))});
     this.signalErrors=data.errors||{};
    })
    .catch(e=>{
@@ -286,21 +285,6 @@ return view.extend({
    .catch(e=>{this.modemFailure=e.message;})
    .finally(()=>{this.modemRefresh=null;});
   return this.modemRefresh;
- },
- refreshSimNames:function(d){
-  const modems=list(d.modems),cards=modems.map(m=>m.sim_id||'').filter(Boolean).join('|');
-  if(!cards||this.simLookup||(cards===this.simCards&&Date.now()<this.simNext))return;
-  this.simCards=cards;this.simNext=Date.now()+60000;
-  this.simLookup=request.get(L.url('admin','myos','sim_names'),{cache:false,timeout:25000})
-   .then(r=>{
-    if(!r.ok)throw new Error('HTTP '+r.status);
-    const names=r.json(),matched={};
-    modems.forEach(m=>{if(m.sim_id&&names[m.id])matched[m.sim_id]=names[m.id];});
-    this.simNames={...(this.simNames||{}),...matched};this.simFailure=false;
-    if(this.previous)this.renderModems(this.previous);
-   })
-   .catch(()=>{this.simFailure=true;})
-   .finally(()=>{this.simLookup=null;});
  },
  restoreChartHistory:function(data){
   try{
@@ -494,7 +478,6 @@ return view.extend({
   this.previous=d;this.error.hidden=true;this.root.classList.remove('m-sampling-paused');
   this.setSamplingState('live');
   this.refreshFirmwareNotice();
-  this.simNamesButton.hidden=d.profile==='n5000';
 
   if(d.profile==='c2000max'&&this.maxSim){
    list(d.modems).forEach(m=>{
@@ -516,7 +499,6 @@ return view.extend({
   if(!light)this.refreshQModem(d);
   if(this.layout)this.layout.reconcile(d);
   if(!light)window.dispatchEvent(new Event('myos:layout'));
-  if(!light)this.refreshSimNames(d);
   if(!this.signalTimer&&!this.signalRequest)this.scheduleSignals(0);
 
  },
@@ -525,7 +507,7 @@ return view.extend({
    const signal=this.liveSignals?.[m.id];
    return signal?{...m,...signal,carriers:signal.carriers??list(m.carriers).map(c=>c.index===0?{...c,...signal}:c)}:m;
   });
-  const data={modems,interfaces:d.interfaces,simNames:this.simNames,simFailure:this.simFailure,modemFailure:this.modemFailure,signalErrors:this.signalErrors};
+  const data={modems,interfaces:d.interfaces,modemFailure:this.modemFailure,signalErrors:this.signalErrors};
   this.parts.modems.hidden=d.profile==='n5000'&&!list(d.modems).length;
   this.replace('modems',data,()=>{
    const cells=list(modems).slice();
@@ -534,7 +516,6 @@ return view.extend({
     cells.sort((a,b)=>(order[a.id]??2)-(order[b.id]??2));
    }
    return card('蜂窝网络','▥',cells.length?node('div','',cells.map(m=>{
-    const cloud=this.simNames?.[m.sim_id]||{};
     const nets=list(d.interfaces).filter(n=>n.device===m.device&&n.up);
     const ip=list(m.ipv4).length?m.ipv4:nets.flatMap(n=>list(n.ipv4));
     const v6=list(m.ipv6).length?m.ipv6:nets.flatMap(n=>list(n.ipv6));
@@ -569,7 +550,7 @@ return view.extend({
      ]),
      node('div','m-signal',[metric('RSRP',m.rsrp,'dBm'),metric('RSRQ',m.rsrq,'dB'),metric('SINR',m.sinr,'dB'),metric('频段',band,'')]),contract,
      kv([...(m.selected_sim?[['已选卡槽',m.selected_sim_label||('SIM '+m.selected_sim+(m.selected_sim_type?' · '+m.selected_sim_type:''))]]:[]),
-       ['当前 SIM',m.sim_label||(m.sim?'SIM '+m.sim:null)],['SIM 名称',cloud.name||m.sim_name||m.selected_sim_type||cloud.error||(this.simFailure?'云端名称暂不可用':m.sim_name_status)],['数据接口',m.device],
+       ['当前 SIM',m.sim_label||(m.sim?'SIM '+m.sim:null)],['数据接口',m.device],
        ['识卡状态',m.pin==='0'||m.pin==='READY'?'已就绪':m.pin!=null?'状态 '+m.pin:null]]),
      detail,...(signalError?[node('div','m-cell-age','信号读取失败：'+signalError)]:[])
     ]);
@@ -698,8 +679,8 @@ return view.extend({
    ]))):node('p','m-empty','未获取无线接口'),link('设置与二维码','admin/network/wireless')));
  },
  renderProduct:function(d){
-  this.replace('product',{board:d.board,profile:d.profile,product:d.product,uptime:Math.floor((d.system.uptime||0)/60)},()=>{
-   const img=d.product?E('img',{class:'m-product-image',decoding:'async',width:128,height:110,src:L.media('products/'+d.product),alt:text(d.board.model)}):E('img',{class:'m-product-image m-product-apple',decoding:'async',width:128,height:112,src:L.media('brand.png')+'?v=20261222-r16',alt:'m-os'});
+  this.replace('product',{board:d.board,profile:d.profile,uptime:Math.floor((d.system.uptime||0)/60)},()=>{
+   const img=E('img',{class:'m-product-image m-product-apple',decoding:'async',width:128,height:112,src:L.media('brand.png')+'?v=20261225-r17',alt:'m-os'});
    img.addEventListener('error',()=>img.replaceWith(node('div','m-generic-device','▤')),{once:true});
    return node('section','m-card m-product',[
     img,node('div','m-product-copy',[
@@ -1238,7 +1219,6 @@ return view.extend({
     E('button',{type:'button',class:'m-pill-button',click:()=>this.layout?.reset()},'恢复默认布局')
    ]),node('label','m-performance-label',['采样模式',select]),
    node('p','m-cell-age','前者采集流量、系统资源、Ping 和蜂窝信号，后者刷新终端与网络状态。后台页面停止采样。'),
-   this.simNamesButton=E('button',{type:'button',class:'m-copy-button',hidden:true,click:()=>{if(this.previous)this.refreshSimNames(this.previous);}},'按需读取 SIM 云端名称'),
    node('div','m-theme-update',[
     node('div','m-action-buttons',[checkTheme,installTheme,refreshTheme]),
     themeUpdateStatus,themeProgress

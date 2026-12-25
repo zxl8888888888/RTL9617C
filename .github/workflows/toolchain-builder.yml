@@ -6,7 +6,9 @@
 #       直接命中缓存跳过这一段。
 #
 # 为什么这两个 workflow 能互通：
-#   GitHub Actions 的 cache 是「仓库级」的 —— 不是按 workflow 隔离。
+#   GitHub Actions 的 cache 是「仓库级」的 —— 不是按 workflow 隔离，但会按
+#   branch 可见范围隔离（当前分支与默认分支可见）。是否命中必须看
+#   actions/cache/restore 的 cache-hit；不要用不带 ref 的 REST 列表判断。
 #   只要两边用同一份指纹算法（.github/scripts/toolchain-fingerprint.sh），
 #   key 就一致，固件构建能直接 restore 这里存下的东西。
 #
@@ -21,7 +23,7 @@ on:
   workflow_dispatch:
     inputs:
       source:
-        description: '编译源码仓库'
+        description: '编译源码仓库（fork 请配合 source_repo 填自定义仓库 URL）'
         required: true
         default: 'crysister/rtl9617c-immortalwrt'
         type: choice
@@ -29,6 +31,11 @@ on:
           - crysister/rtl9617c-immortalwrt
           - lyq1996/rtl9617c-openwrt
           - fork
+      source_repo:
+        description: '自定义源码仓库 URL（可选；填了覆盖 source 选项；fork 留空默认 https://github.com/jsntit/rtl9617c-openwrt）'
+        required: false
+        default: ''
+        type: string
       branch:
         description: '源码分支（auto=按 source 自动匹配：crysister→master，lyq1996/fork→refactor；也可手填覆盖）'
         required: false
@@ -55,8 +62,9 @@ permissions:
   contents: read
 
 env:
-  # 默认走 crysister/rtl9617c-immortalwrt（ImmortalWrt 树，master）；lyq1996 为原生 OpenWrt 树；fork 指你自己的镜像
-  REPO_URL: ${{ github.event.inputs.source == 'fork' && 'https://github.com/jsntit/rtl9617c-openwrt' || (github.event.inputs.source == 'lyq1996/rtl9617c-openwrt' && 'https://github.com/lyq1996/rtl9617c-openwrt' || 'https://github.com/crysister/rtl9617c-immortalwrt') }}
+  # 默认走 crysister/rtl9617c-immortalwrt（ImmortalWrt 树，master）；lyq1996 为原生 OpenWrt 树；
+  # fork 是自定义源码入口：优先使用 source_repo 输入，留空时兼容旧的 jsntit 镜像。
+  REPO_URL: ${{ github.event.inputs.source_repo || (github.event.inputs.source == 'fork' && 'https://github.com/jsntit/rtl9617c-openwrt' || (github.event.inputs.source == 'lyq1996/rtl9617c-openwrt' && 'https://github.com/lyq1996/rtl9617c-openwrt' || 'https://github.com/crysister/rtl9617c-immortalwrt')) }}
   REPO_BRANCH: ${{ (github.event.inputs.branch && github.event.inputs.branch != 'auto') && github.event.inputs.branch || ((github.event.inputs.source || 'crysister/rtl9617c-immortalwrt') == 'crysister/rtl9617c-immortalwrt' && 'master' || 'refactor') }}
   SOC: ${{ github.event.inputs.soc || 'rtl9617c' }}
   FORCE_REBUILD: ${{ github.event.inputs.force_rebuild || 'false' }}
@@ -148,49 +156,37 @@ jobs:
         # 与固件构建共用同一份脚本 —— 两边的 cache key 必须一致
         bash "$GITHUB_WORKSPACE/.github/scripts/toolchain-fingerprint.sh" /workdir/openwrt
 
-    - name: 检查是否已有缓存
-      id: check
+    - name: 清理当前分支的旧缓存（仅 force_rebuild）
+      id: clear_cache
+      if: env.FORCE_REBUILD == 'true'
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
-        # ⚠ 必须和 restore/save 用同一个 key 前缀（v3），
-        #   否则这条会看到旧版缓存存在 → 判定「无需重编」→ v3 永远建不起来。
         KEY="toolchain-v3-${{ steps.tc.outputs.fingerprint }}"
-        echo "要查的 key: $KEY"
-
-        if [ "$FORCE_REBUILD" = "true" ]; then
-          echo "::notice::已选择强制重编：删除同 key 旧缓存并跳过 restore（GitHub 缓存同 key 不可覆盖）"
-          curl -sS -H "Authorization: Bearer $GH_TOKEN" \
-               -H "Accept: application/vnd.github+json" \
-               "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/caches?key=${KEY}&per_page=100" \
-            | jq -r --arg k "$KEY" '.actions_caches[]? | select(.key == $k) | .id' \
-            | while IFS= read -r id; do
-                if [ -z "$id" ]; then
-                  continue
-                fi
-                echo "删除旧缓存 id=$id"
-                curl -sS -o /dev/null -w "  DELETE HTTP %{http_code}\n" -X DELETE \
-                  -H "Authorization: Bearer $GH_TOKEN" \
-                  -H "Accept: application/vnd.github+json" \
-                  "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/caches/${id}"
-              done
-          echo "need_build=true" >> "$GITHUB_OUTPUT"
-          exit 0
-        fi
-
-        # REST 的 key 参数是「前缀匹配」，所以拿回来还要精确比对
-        CNT=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" \
+        echo "要清理的 key: $KEY"
+        echo "限定分支: ${GITHUB_REF}"
+        # 不传 ref 的 GET 会返回仓库所有分支的 cache，而 DELETE 的 id 是全局的；
+        # 那样会误删其他分支仍在使用的同名缓存。这里只取当前 ref 的缓存，
+        # 再在客户端按 key + ref 精确比对（REST 的 key 参数是前缀匹配）。
+        curl -sS -G -H "Authorization: Bearer $GH_TOKEN" \
+             -H "Accept: application/vnd.github+json" \
+             --data-urlencode "key=$KEY" \
+             --data-urlencode "ref=${GITHUB_REF}" \
+             --data-urlencode "per_page=100" \
+             "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/caches" \
+          | jq -r --arg k "$KEY" --arg r "$GITHUB_REF" \
+              '.actions_caches[]? | select(.key == $k and .ref == $r) | .id' \
+          | while IFS= read -r id; do
+              if [ -z "$id" ]; then
+                continue
+              fi
+              echo "删除当前分支旧缓存 id=$id"
+              curl -sS -o /dev/null -w "  DELETE HTTP %{http_code}\n" -X DELETE \
+                -H "Authorization: Bearer $GH_TOKEN" \
                 -H "Accept: application/vnd.github+json" \
-                "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/caches?key=${KEY}&per_page=100" \
-              | jq -r --arg k "$KEY" '[.actions_caches[]? | select(.key == $k)] | length')
-
-        if [ "${CNT:-0}" -gt 0 ]; then
-          echo "::notice::缓存已存在（$KEY），无需重编。要强制重编请把 force_rebuild 选成 true"
-          echo "need_build=false" >> "$GITHUB_OUTPUT"
-        else
-          echo "::notice::没有找到缓存，开始编译工具链"
-          echo "need_build=true" >> "$GITHUB_OUTPUT"
-        fi
+                "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/caches/${id}"
+            done
+        echo "::notice::force_rebuild=true：跳过 restore，本次重新编译工具链"
 
     - name: 恢复工具链缓存
       id: restore
@@ -218,6 +214,23 @@ jobs:
         restore-keys: |
           toolchain-v2-${{ steps.tc.outputs.fingerprint }}
           toolchain-${{ steps.tc.outputs.fingerprint }}
+
+    - name: 按 restore 结果判断是否需要编译
+      id: check
+      run: |
+        # 不能用无 ref 的 REST 列表判断“已有缓存”：那会列出其他分支的缓存，
+        # 而 actions/cache/restore 只会命中当前分支 / 默认分支可见的缓存。
+        # 是否跳过编译直接以 restore 的精确命中结果（cache-hit）为准。
+        if [ "$FORCE_REBUILD" = "true" ]; then
+          echo "::notice::force_rebuild=true，本次重新编译工具链"
+          echo "need_build=true" >> "$GITHUB_OUTPUT"
+        elif [ "${{ steps.restore.outputs.cache-hit }}" = "true" ]; then
+          echo "::notice::actions/cache/restore 精确命中 ${{ steps.restore.outputs.cache-matched-key }}，跳过编译"
+          echo "need_build=false" >> "$GITHUB_OUTPUT"
+        else
+          echo "::notice::actions/cache/restore 未精确命中（matched-key=${{ steps.restore.outputs.cache-matched-key }}），本次编译工具链"
+          echo "need_build=true" >> "$GITHUB_OUTPUT"
+        fi
 
     - name: 修正缓存时间戳
       # 源码刚 clone（mtime=现在），缓存里的戳记是几天前 → make 会判定全部要重编。

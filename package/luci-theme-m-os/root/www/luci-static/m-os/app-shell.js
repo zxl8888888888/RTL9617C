@@ -183,7 +183,7 @@
  document.querySelector('.m-home .m-nav-icon').replaceWith(icon('home'));
  function brandWizard(element){
   const brand=element.querySelector?.('.qsw-brand');if(!brand)return;
-  const logo=make('img');logo.src=L.media('brand.png')+'?v=20261222-r16';logo.alt='m-os';
+  const logo=make('img');logo.src=L.media('brand.png')+'?v=20261225-r17';logo.alt='m-os';
   brand.replaceChildren(logo,make('span','','m-os'));
   const close=element.querySelector('.qsw-close');if(close)close.replaceChildren(icon('close'));
  }

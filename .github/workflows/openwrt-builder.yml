@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       source:
-        description: '编译源码仓库'
+        description: '编译源码仓库（fork 请配合 source_repo 填自定义仓库 URL）'
         required: true
         default: 'crysister/rtl9617c-immortalwrt'
         type: choice
@@ -22,6 +22,11 @@ on:
           - crysister/rtl9617c-immortalwrt
           - lyq1996/rtl9617c-openwrt
           - fork
+      source_repo:
+        description: '自定义源码仓库 URL（可选；填了覆盖 source 选项；fork 留空默认 https://github.com/jsntit/rtl9617c-openwrt）'
+        required: false
+        default: ''
+        type: string
       branch:
         description: '源码分支（auto=按 source 自动匹配：crysister→master，lyq1996/fork→refactor；也可手填覆盖）'
         required: false
@@ -105,9 +110,10 @@ concurrency:
 
 env:
   BUILD_ROOT: /workdir
-  # 默认走 crysister/rtl9617c-immortalwrt（ImmortalWrt 树，master）；lyq1996 为原生 OpenWrt 树；fork 指你自己的镜像
+  # 默认走 crysister/rtl9617c-immortalwrt（ImmortalWrt 树，master）；lyq1996 为原生 OpenWrt 树；
+  # fork 是自定义源码入口：优先使用 source_repo 输入，留空时兼容旧的 jsntit 镜像。
   SOURCE: ${{ github.event.inputs.source || 'crysister/rtl9617c-immortalwrt' }}
-  REPO_URL: ${{ github.event.inputs.source == 'fork' && 'https://github.com/jsntit/rtl9617c-openwrt' || (github.event.inputs.source == 'lyq1996/rtl9617c-openwrt' && 'https://github.com/lyq1996/rtl9617c-openwrt' || 'https://github.com/crysister/rtl9617c-immortalwrt') }}
+  REPO_URL: ${{ github.event.inputs.source_repo || (github.event.inputs.source == 'fork' && 'https://github.com/jsntit/rtl9617c-openwrt' || (github.event.inputs.source == 'lyq1996/rtl9617c-openwrt' && 'https://github.com/lyq1996/rtl9617c-openwrt' || 'https://github.com/crysister/rtl9617c-immortalwrt')) }}
   REPO_BRANCH: ${{ (github.event.inputs.branch && github.event.inputs.branch != 'auto') && github.event.inputs.branch || ((github.event.inputs.source || 'crysister/rtl9617c-immortalwrt') == 'crysister/rtl9617c-immortalwrt' && 'master' || 'refactor') }}
 
   FEEDS_CONF: ''

@@ -1,7 +1,10 @@
 -- MYOS-NEW 1.2.1. Passive readers: no shell, AT command, daemon or flash write.
 local M={}
 local fs,json=require "nixio.fs",require "luci.jsonc"
-local directory="/tmp/myos-new-v121"
+-- Root-owned 0700 cache directory.  /var/run is created 0755 by /etc/init.d/boot,
+-- so an unprivileged process cannot pre-create this directory or a symlink in it.
+-- M.path() still lstat-checks type/owner and enforces 0700 on every use.
+local directory="/var/run/luci-theme-m-os"
 local default_ping_target="www.baidu.com"
 
 function M.parse_ping_target(value)

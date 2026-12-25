@@ -9,7 +9,6 @@ function index()
     entry({"admin", "myos", "link_quality"}, call("link_quality")).leaf = true
     entry({"admin", "myos", "ping_target"}, post("save_ping_target")).leaf = true
     entry({"admin", "myos", "acceleration"}, call("acceleration")).leaf = true
-    entry({"admin", "myos", "sim_names"}, call("sim_names")).leaf = true
     entry({"admin", "myos", "modem_refresh"}, call("modem_refresh")).leaf = true
     entry({"admin", "myos", "notices"}, call("notices")).leaf = true
     entry({"admin", "myos", "theme_update"}, call("theme_update")).leaf = true
@@ -98,12 +97,6 @@ function notices()
     luci.http.write_json(result)
 end
 
-local function sim_name_cache(iccid)
-    iccid=tostring(iccid or "")
-    if #iccid<18 or #iccid>22 or not iccid:match("^%x+$") then return nil end
-    return "/tmp/myos-new-sim-name-"..iccid
-end
-
 local function nbcpe_cache_record()
     return require("luci.model.myos_liquid").nbcpe()
 end
@@ -187,7 +180,7 @@ local function qmodem_dashboard_record(record,profile,uci)
         device=uci:get("qmodem",id,"network"),apn=uci:get("qmodem",id,"apn"),
         age=record.updated and math.max(0,os.time()-record.updated)}
     local fields={name="model",revision="firmware",rsrp="rsrp",rsrq="rsrq",sinr="sinr",
-        band="band",temperature="temperature",iccid="sim_id",["sim slot"]="sim",["sim name"]="sim_name",
+        band="band",temperature="temperature",["sim slot"]="sim",
         ["cell id"]="cell",apn="apn"}
     for source,target in pairs(fields) do if f[source]~=nil then m[target]=f[source] end end
     m.rat=f.network_mode or f.mode
@@ -221,22 +214,15 @@ local function qmodem_dashboard_record(record,profile,uci)
         m.selected_sim_label=({["1"]="SIM 卡 1",["2"]="SIM 卡 2",["3"]="内置卡 1"})[m.selected_sim]
     end
     if m.pin then m.pin=tostring(m.pin):upper() end
-    local path=sim_name_cache(m.sim_id)
-    local cloud=path and cached(path) or {}
-    if cloud.iccid==tostring(m.sim_id) and cloud.name then m.sim_name=cloud.name end
-    m.sim_name_status=cloud.error or (path and "未读取云端名称" or nil)
     return m
 end
 
 local function native_dashboard_signal(s)
     if type(s)~="table" then return nil end
     local perf=require "luci.model.myos_liquid"
-    local path=sim_name_cache(s.iccid)
-    local cloud=path and perf.json(path) or {}
     return {operator=operators[tostring(s.isp)] or s.operator or s.isp_company or s.isp,
         rat=s.mode,band=s.band,band_detail=s.band_detail,carrier_aggregation=s.carrier_aggregation,
-        sim=s.simno,sim_label=s.sim_label,sim_name=cloud.iccid==tostring(s.iccid) and cloud.name or s.sim_name,
-        sim_id=path and tostring(s.iccid),sim_name_status=cloud.error,
+        sim=s.simno,sim_label=s.sim_label,
         pin=s.CPIN or s.simstatus,apn=s.apn,pci=s.pci,cell=s.cell or s.cellid,
         arfcn=s.earfcn,temperature=perf.number(s.model_temp or s.temp),
         qos=s.qos or perf.qos(s,"infocd cache"),
@@ -295,8 +281,7 @@ function collect_modem_refresh(signals_only)
                     rat=s.mode or "",band=s.band or "",band_summary=radio and radio.bands,band_detail=radio and radio.detail or s.band_detail,
                     carriers=radio and radio.carriers,carrier_count=radio and radio.count,
                     carrier_aggregation=radio and (radio.count>1 and (radio.count.."CC · "..radio.bands) or "未聚合") or s.carrier_aggregation,
-                    sim=s.simno or "",sim_label=s.sim_label or "",sim_name=s.sim_name or "",
-                    sim_id=sim_name_cache(s.iccid) and tostring(s.iccid) or "",sim_name_status="",
+                    sim=s.simno or "",sim_label=s.sim_label or "",
                     pin=s.CPIN or "",apn=s.apn or "",pci=s.pci or "",cell=s.cell or s.cellid or "",
                     arfcn=s.earfcn or "",temperature=tonumber(s.model_temp),
                     qos=s.qos or require("luci.model.myos_liquid").qos(s,"infocd cache"),
@@ -373,74 +358,6 @@ function modem_refresh()
     luci.http.write_json(result)
 end
 
-function sim_names()
-    local fs,json,sys,util=require "nixio.fs",require "luci.jsonc",require "luci.sys",require "luci.util"
-    local source=json.parse(fs.readfile("/tmp/infocd/cache/cpestatus") or "") or {}
-    local entries=c5800_cache_entries(source.result or {})
-    local c8=c8_cache_entry()
-    if c8 then entries={c8} end
-    local native=nbcpe_cache_record()
-    if native then entries={{status={name="AK68",iccid=native.iccid}}} end
-    if #entries==0 then
-        for _,record in ipairs(qmodem_cache_records()) do
-            entries[#entries+1]={status={name=record.id,iccid=record.fields.iccid}}
-        end
-    end
-    local result,seen={},{}
-    for _,entry in ipairs(entries) do
-        local s=entry.status or {}
-        local path=sim_name_cache(s.iccid)
-        if path and not seen[path] then
-            seen[path]=true
-            local data=json.parse(fs.readfile(path) or "")
-            if not data or os.time()-(data.updated or 0)>=(data.name and 300 or 60) then
-                data={iccid=tostring(s.iccid),updated=os.time(),error="云端名称暂不可用"}
-                local native=fs.access("/usr/sbin/nradio_crypto")
-                local available,codec=pcall(require,"myos_nradio_app_crypto")
-                local encrypt=available and (codec.encrypt_card_data or codec.encrypt_app_data)
-                local payload
-                if native then
-                    payload=sys.exec("/usr/sbin/nradio_crypto -O -e -s "..util.shellquote(json.stringify({iccid=tostring(s.iccid)})).." 2>/dev/null")
-                elseif type(encrypt)=="function" and type(codec.decrypt_app_data)=="function" then
-                    local ok,encrypted=pcall(encrypt,json.stringify({iccid=tostring(s.iccid)}))
-                    if ok and encrypted then payload=json.stringify({data=encrypted}) end
-                end
-                if payload then
-                    if json.parse(payload) then
-                        local response=sys.exec("curl -sS --connect-timeout 4 --max-time 8 -H 'Content-Type: application/json' --data-binary "..util.shellquote(payload).." https://wechat.vapyun.com/nradio/app/equipment/queryTypeByIccid 2>/dev/null")
-                        if response~="" then
-                            local decoded
-                            if native then
-                                decoded=sys.exec("/usr/sbin/nradio_crypto -O -d -s "..util.shellquote(json.stringify({data=response})).." 2>/dev/null")
-                            else
-                                local ok,value=pcall(codec.decrypt_app_data,response)
-                                if ok then decoded=value end
-                            end
-                            local envelope=json.parse(decoded or "") or {}
-                            local answer=type(envelope.data)=="string" and json.parse(envelope.data) or envelope
-                            if answer and answer.success==true and tonumber(answer.code)==200 then
-                                local value=type(answer.result)=="string" and answer.result or answer.message
-                                local name=type(value)=="string" and value:match("^%s*(.-)%s*$") or ""
-                                if name~="" and name~="unknown" then data.name=name;data.error=nil end
-                            elseif type(answer)=="table" and answer.success==false then
-                                data.error="云端未返回卡名"
-                                data.cloud_code=answer.code
-                                data.cloud_message=answer.message
-                            end
-                        end
-                    end
-                end
-                fs.writefile(path,json.stringify(data))
-                fs.chmod(path,"600")
-            end
-            result[s.name or "modem"]={name=data.name,error=data.error,cloud_code=data.cloud_code,cloud_message=data.cloud_message}
-        end
-    end
-    luci.http.prepare_content("application/json")
-    luci.http.header("Cache-Control","no-store")
-    luci.http.write_json(result)
-end
-
 local function output(value)
     luci.http.prepare_content("application/json")
     luci.http.header("Cache-Control","no-store")
@@ -467,9 +384,9 @@ local function weather_fetch_json(url)
 end
 
 local function weather_read_cache()
-    local fs, json = require "nixio.fs", require "luci.jsonc"
-    if not fs.access("/tmp/myos-weather-cache.json") then return nil end
-    local data = json.parse(fs.readfile("/tmp/myos-weather-cache.json") or "")
+    -- luci.model.myos_liquid.cached() uses a root-owned 0700 directory,
+    -- lstat-checks the file is a root-owned regular file, and reads it as JSON.
+    local data = require("luci.model.myos_liquid").cached("weather")
     if type(data) == "table" and type(data.updated) == "number" then return data end
     return nil
 end
@@ -489,8 +406,7 @@ local function weather_locate()
 end
 
 function weather()
-    local fs = require "nixio.fs"
-    local cache = "/tmp/myos-weather-cache.json"
+    local perf = require "luci.model.myos_liquid"
     local refresh = luci.http.formvalue("refresh") == "1"
     local old = weather_read_cache()
     local now = os.time()
@@ -528,7 +444,8 @@ function weather()
         updated = now,
         source = "Open-Meteo"
     }
-    fs.writefile(cache, require("luci.jsonc").stringify(result))
+    -- Secure temp file + chmod 0600 + atomic rename, inside the root-only dir.
+    perf.save("weather", result)
     output(result)
 end
 
@@ -594,13 +511,16 @@ function theme_install()
 
     local quote = util.shellquote
     local ipk = quote(dir .. "/theme.ipk")
+    local perf = require "luci.model.myos_liquid"
+    local lock = perf.path("theme-install-lock")
+    if not lock then return output({error="无法创建安全的主题安装锁"}) end
     local flock = require("nixio.fs").access("/usr/bin/util-linux-flock") and "/usr/bin/util-linux-flock" or "flock"
     local command = theme_curl() .. " --fail --max-time 1800 --output " .. ipk .. " " .. quote(info.url) ..
         " && { touch " .. quote(dir .. "/installing") .. "; opkg install " .. ipk .. "; }"
     sys.call("(if " .. flock .. " -n 9; then " .. command .. "; result=$?; " ..
         "else printf '%s\\n' '已有主题安装任务'; result=1; fi; rm -f " .. ipk ..
         "; printf '%s\\n' \"$result\" > " .. quote(dir .. "/exit") ..
-        ") 9>/tmp/myos-theme-install.lock </dev/null >" .. quote(dir .. "/log") ..
+        ") 9>" .. quote(lock) .. " </dev/null >" .. quote(dir .. "/log") ..
         " 2>&1 & printf '%s\\n' \"$!\" > " .. quote(dir .. "/pid"))
     output({job=job, latest=info.latest, size=info.size})
 end
@@ -906,14 +826,10 @@ function snapshot()
     local stable=previous.stable_ts and os.time()-previous.stable_ts>=0 and os.time()-previous.stable_ts<300 and not fast.needs_full
     local board = stable and previous.board or call("system", "board")
     local profile = device_profile(board)
-    local pictures = {
-        n5000="n5000.png", c2000ultra="c2000ultra.png", c2000max="c2000max.png",
-        nbcpe688="nbcpe688.png", c8688="c8688.png", c5800688="c5800688.png"
-    }
     local info = fast.system
     local interfaces = call("network.interface", "dump").interface or {}
     local devices = call("network.device", "status")
-    local result = {board=board, profile=profile, product=pictures[profile], system=info,
+    local result = {board=board, profile=profile, system=info,
         theme_version=rd("/usr/lib/opkg/info/luci-theme-m-os.control"):match("\nVersion: (%S+)"),
         ts=os.time(), sample=tonumber(rd("/proc/uptime"):match("^[%d.]+")), errors=errors,
         interfaces={}, ports={}, uplinks={}, wireless={}, clients={}, modems={}, temperatures={},
@@ -1104,11 +1020,6 @@ function snapshot()
         local s=entry.status
         if type(s)=="table" and s.name then
             local signal_stamp=entry.cache_stamp or stamp
-            local sim_name=tostring(s.sim_name or ""):match("^%s*(.-)%s*$")
-            if sim_name=="unknown" then sim_name="" end
-            local path=sim_name_cache(s.iccid)
-            local cloud=path and cached(path) or {}
-            if cloud.iccid==tostring(s.iccid) and cloud.name then sim_name=cloud.name end
             local radio = carriers and carriers(s)
             append(result.modems,{id=s.name,label=s.name=="cpe1" and "副 5G" or "内置蜂窝",
                 qos=s.qos or perf.qos(s,"infocd cache"),model=s.model,firmware=s.revision,operator=operators[s.isp] or s.isp_company or s.isp,
@@ -1117,8 +1028,7 @@ function snapshot()
                 carriers=radio and radio.carriers,carrier_count=radio and radio.count,band_summary=radio and radio.bands,
                 rsrp=tonumber(s.rsrp),rsrq=tonumber(s.rsrq),sinr=tonumber(s.sinr),
                 pci=s.pci,cell=s.cell or s.cellid,arfcn=s.earfcn,temperature=tonumber(s.model_temp),
-                sim=s.simno,sim_label=s.sim_label,sim_name=sim_name,sim_type=s.simtype,sim_id=path and tostring(s.iccid),
-                sim_name_status=cloud.error or (path and "未读取云端名称" or nil),pin=s.CPIN,apn=s.apn,
+                sim=s.simno,sim_label=s.sim_label,sim_type=s.simtype,pin=s.CPIN,apn=s.apn,
                 device=s.device or uci:get("network",s.name,"device"),age=signal_stamp and math.max(0,os.time()-signal_stamp)})
         end
     end
