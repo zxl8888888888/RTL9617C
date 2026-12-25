@@ -46,6 +46,13 @@ if "PKG_NAME:=openwrt-fttr" not in s:
     print("::error::%s 不是预期的 openwrt-fttr 包" % p)
     sys.exit(1)
 
+# 2026-12-24 起 openwrt-fttr 已适配 main-tree Rust：include/rust-package.mk
+# + RUST_PKG_DEPENDS（默认 USE_RUST_PREBUILT=y 时由 tools/rust 提供宿主工具链）。
+# 不再套用旧的“改回宿主 rustup + DEPENDS 去掉 USE_RUST_TOOLCHAIN”补丁。
+if "include $(INCLUDE_DIR)/rust-package.mk" in s:
+    print("✅ main-tree Rust 布局：保留上游 Rust 依赖")
+    sys.exit(0)
+
 if "RTL9617C_HOST_CARGO" in s and "@!USE_RUST_TOOLCHAIN" not in s:
     print("✅ 已适配: %s" % p)
     sys.exit(0)
