@@ -2,17 +2,17 @@
  * The default layout redistributes cards when column heights change. */
 (()=>{
  'use strict';
- const labels={product:'本机设备',resources:'系统资源',traffic:'实时流量',quality:'WAN 链路质量',usage:'流量统计',modems:'蜂窝网络',clients:'终端与连接',network:'网络接口',ports:'端口管理',uplinks:'当前出口',wifi:'无线网络',topology:'逻辑连接概览',health:'状态巡检',management:'网络管理',events:'连接事件',controls:'布局与性能',version:'设备信息'};
- const previousDefaults={overview:['product','resources'],main:['traffic','ports','clients','network','usage'],side:['modems','wifi','topology','health','management'],bottom:['events','controls','version']};
+ const labels={product:'本机设备',resources:'系统资源',traffic:'实时流量',quality:'WAN 链路质量',usage:'流量统计',clients:'终端与连接',network:'网络接口',ports:'端口管理',uplinks:'当前出口',wifi:'无线网络',topology:'逻辑连接概览',health:'状态巡检',management:'网络管理',events:'连接事件',controls:'布局与性能',version:'设备信息'};
+ const previousDefaults={overview:['product','resources'],main:['traffic','ports','clients','network','usage'],side:['wifi','topology','health','management'],bottom:['events','controls','version']};
  const overviewDefaults={...previousDefaults,overview:['product','resources','ports','uplinks'],main:['traffic','clients','network','usage']};
  const defaults={...overviewDefaults,side:['quality',...overviewDefaults.side]};
  const phoneDefaults={
   overview:['product','resources'],
-  main:['traffic','quality','uplinks','ports','modems','clients','wifi','network','usage','topology','health','management'],
+  main:['traffic','quality','uplinks','ports','clients','wifi','network','usage','topology','health','management'],
   side:[],bottom:defaults.bottom
  };
- const legacyDefaults={overview:['product','resources'],main:['traffic','ports','clients','network'],side:['modems','wifi','topology','health','management','events','controls'],bottom:['version']};
- const legacyN5000={overview:['product','resources'],main:['traffic','ports','clients','network','events'],side:['modems','wifi','topology','health','management'],bottom:['controls','version']};
+ const legacyDefaults={overview:['product','resources'],main:['traffic','ports','clients','network'],side:['wifi','topology','health','management','events','controls'],bottom:['version']};
+ const legacyN5000={overview:['product','resources'],main:['traffic','ports','clients','network','events'],side:['wifi','topology','health','management'],bottom:['controls','version']};
  const flexibleCards=new Set(['network','wifi','topology','health','management','usage']);
  const defaultZones=()=>JSON.parse(JSON.stringify(defaults));
  window.MYOSLayout=app=>{
@@ -84,12 +84,11 @@
     state.hidden=(Array.isArray(data.hidden)?data.hidden:[]).filter(n=>Object.hasOwn(parts,n)&&n!=='controls');
    }}catch(_){}
   }
-  const available=n=>!(n==='modems'&&model==='n5000'&&!app.previous?.modems?.length);
   function reconcile(d){
    if(d?.profile&&d.profile!==model){model=d.profile;key='myos-liquid-layout-v4:'+model;load();apply();return;}
    let visibilityChanged=false;
    for(const [n,part] of Object.entries(parts)){
-    const hidden=state.hidden.includes(n)||!available(n);
+    const hidden=state.hidden.includes(n);
     if(part.hidden!==hidden){part.hidden=hidden;visibilityChanged=true;}
    }
    if(!observing&&root.isConnected){
@@ -148,7 +147,7 @@
   function toggleEdit(){editing=!editing;root.classList.toggle('m-layout-editing',editing);app.editButton.textContent=editing?'完成布局':'编辑布局';app.editButton.setAttribute('aria-pressed',String(editing));if(!editing){end(true);if(state.manual)scheduleBalance();else apply();}announce(editing?'拖动手柄调整卡片；自动保存。':'布局已保存。');window.dispatchEvent(new Event('myos:layout'));}
   function reset(){end(true);state={zones:defaultZones(model),hidden:[]};try{localStorage.removeItem(key);}catch(_){}apply();announce('已恢复默认布局。');}
   function picker(){dialog?.remove();dialog=document.createElement('dialog');dialog.className='m-client-dialog m-layout-dialog';const h=document.createElement('h2');h.textContent='添加 / 隐藏卡片';dialog.append(h);const text=document.createElement('p');text.textContent='仅列出本机适用的卡片。勾选后立即显示，不增加服务或修改网络。';dialog.append(text);
-   Object.keys(parts).filter(n=>available(n)&&n!=='controls').forEach(n=>{const label=document.createElement('label');label.className='m-card-choice';const check=document.createElement('input');check.type='checkbox';check.checked=!state.hidden.includes(n);check.addEventListener('change',()=>{state.hidden=state.hidden.filter(v=>v!==n);if(!check.checked)state.hidden.push(n);reconcile();save();});label.append(check,document.createTextNode(labels[n]));dialog.append(label);});
+   Object.keys(parts).filter(n=>n!=='controls').forEach(n=>{const label=document.createElement('label');label.className='m-card-choice';const check=document.createElement('input');check.type='checkbox';check.checked=!state.hidden.includes(n);check.addEventListener('change',()=>{state.hidden=state.hidden.filter(v=>v!==n);if(!check.checked)state.hidden.push(n);reconcile();save();});label.append(check,document.createTextNode(labels[n]));dialog.append(label);});
    const done=document.createElement('button');done.type='button';done.className='m-pill-button';done.textContent='完成';const current=dialog;done.addEventListener('click',()=>current.close());current.append(done);current.addEventListener('close',()=>current.remove());document.body.append(current);current.showModal();}
   load();apply();return {toggleEdit,reset,picker,reconcile,moveTo,adjacent,get state(){return state;},destroy(){end(true);dialog?.remove();resize?.disconnect();narrow.removeEventListener('change',scheduleBalance);phone.removeEventListener('change',resizePhone);root.removeEventListener('focusout',scheduleBalance);observing=false;cancelAnimationFrame(balanceFrame);balanceFrame=0;}};
  };

@@ -1,7 +1,7 @@
 #!/usr/bin/lua
 
 if arg[1] == "list" then
-    print('{"fast":{"traffic_since":"string","quality_since":"string"},"link_quality":{},"signals":{}}')
+    print('{"fast":{"traffic_since":"string","quality_since":"string"},"link_quality":{}}')
     return
 end
 
@@ -16,8 +16,6 @@ if method == "fast" then
     data = controller.fast_data(params.traffic_since, params.quality_since)
 elseif method == "link_quality" then
     data = controller.link_quality_data()
-elseif method == "signals" then
-    data = controller.collect_modem_refresh(true)
 else
     os.exit(1)
 end

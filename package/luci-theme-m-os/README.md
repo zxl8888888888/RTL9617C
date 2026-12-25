@@ -1,6 +1,6 @@
 # m-os
 
-m-os（**luci-theme-m-os**）是面向 RTL9617C / OpenWrt LuCI ucode 的通用主题，当前包版本为 **1.2.3-r17**（`PKG_VERSION:=1.2.3`，`PKG_RELEASE:=17`，2026-12-25）。主题只提供界面、只读状态展示与自身缓存；不修改系统网络、拨号或 SIM 配置。
+m-os（**luci-theme-m-os**）是面向 RTL9617C / OpenWrt LuCI ucode 的通用主题，当前包版本为 **1.2.3-r18**（`PKG_VERSION:=1.2.3`，`PKG_RELEASE:=18`，2026-12-25）。主题只提供界面、只读状态展示与自身缓存；不修改系统网络、拨号或 SIM 配置。
 
 ## 当前能力
 
@@ -10,10 +10,15 @@ m-os（**luci-theme-m-os**）是面向 RTL9617C / OpenWrt LuCI ucode 的通用�
 - 仅安装一个主题包；不启用 7Dollar 等其他主题。主题缺省选择 / 清理由 `98-prune-themes`、`99-m-os` 负责。
 - 随包静态资源只有顶层 `*.css`、`*.js`、`*.png`；不再映射缺失的 `products/*.png` 或 `media/*.mp4`。
 
+## 1.2.3-r18（2026-12-25）
+
+- 彻底移除主题的蜂窝网络 / SIM 卡功能：删除首页“蜂窝网络”卡片、布局管理器的 `modems` 条目（默认布局、手机布局、旧布局迁移和“添加 / 隐藏卡片”选项）、蜂窝信号定时刷新、QModem / 蜂窝缓存读取、`modem_refresh` 路由、`myos-sampling` 的 `signals` 方法及相关 ACL。
+- “布局与性能 → 添加 / 隐藏卡片”不再出现“蜂窝网络”选项，旧浏览器布局中残留的 `modems` 槽位会被 `load()` 按 `parts` 过滤掉。
+
 ## 1.2.3-r17（2026-12-25）
 
 - 首页天气缓存从可预测的 `/tmp/myos-weather-cache.json` 移入 root 所有、0700 的 `/var/run/luci-theme-m-os/`，使用 `myos_liquid` 的 `lstat` 类型 / 所有者校验、0600 临时文件与原子 rename；主题安装锁也移入同一安全目录。
-- 完全移除主题的 SIM 云端名称查询：删除 `sim_names` RPC、ICCID 缓存与首页自动 / 手动查询，不再调用 `nradio_crypto` / `myos_nradio_app_crypto` 或向第三方服务发送 ICCID。设备本地已有的 SIM 槽位只读展示保留，不联网。
+- 完全移除主题的 SIM 云端名称查询：删除 `sim_names` RPC、ICCID 缓存与首页自动 / 手动查询，不再调用 `nradio_crypto` / `myos_nradio_app_crypto` 或向第三方服务发送 ICCID。设备本地 SIM 槽位只读展示在 r17 时保留，已在 r18 随蜂窝网络卡片一并删除。
 - 删除不存在的产品图片映射（统一使用随包的 `brand.png`）和登录视频映射 / `ultra-media.js`，不再请求缺失的 `products/`、`media/` 资源。
 
 ## 1.2.3-r16（2026-12-22）
@@ -25,7 +30,7 @@ m-os（**luci-theme-m-os**）是面向 RTL9617C / OpenWrt LuCI ucode 的通用�
 
 - 1.2.3-r15、r13、r12、r11：随 RTL9617C 固件构建同步版本；r11 起改为 m-os-only 主题并加入 CPU 温度管理，r12 加入天气卡片，r15/r16 接入 CT 机型与全机型构建。
 - 1.2.2-r2（2026-11-04）：早期 66.1 / C2000 设备主题的材质与视频适配记录，已不适用于当前 RTL9617C 的 1.2.3 包。
-- 1.0.4-r5 / r4 / r2：早期 C2000MAX / Ultra QModem 适配记录（含历史 SIM 云端名称与视频相关改动）；这些功能在 1.2.3-r17 中已按安全评审移除或不再随包提供，不再作为当前主题功能说明。
+- 1.0.4-r5 / r4 / r2：早期 C2000MAX / Ultra QModem 适配记录（含历史 SIM 云端名称与视频相关改动）；这些功能在 1.2.3-r17/r18 中已按安全评审移除或不再随包提供，不再作为当前主题功能说明。
 
 ## 安装
 

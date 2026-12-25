@@ -110,6 +110,8 @@
 > - 两个 workflow 新增 `source_repo` 输入作为自定义源码 URL；`fork` 留空时仍默认旧 jsntit 镜像。主题 README 按 1.2.3-r17 重写版本记录。
 > - 随上游 target 改名，r16e 产物文件名为 `openwrt-taurus-generic-…`，不再用 `openwrt-rtl9617c-generic-…`。
 
+> **r17 彻底删除主题蜂窝网络功能**：`home-mos.js` 不再创建 `modems` 卡片，`layout.js` 的默认布局、手机布局、迁移默认和 `labels` 都不再包含 `modems`，因此“布局与性能 → 添加 / 隐藏卡片”不会再出现“蜂窝网络”。同时移除蜂窝信号刷新、QModem/蜂窝缓存读取、`modem_refresh` 路由与 `myos-sampling` 的 `signals` 方法及相关 ACL；主题版本 1.2.3-r18。
+
 ### 3. IPTV 与组播说明
 
 - **已自带**：内核 `rtl9617c-fe` 硬件组播转发、PE 协处理器 IPTV 组播直发、`luci-app-rtl9617c-pon` 内置「IPTV & 组播」页面（查看 OLT 组播通道、开关网桥 IGMP snooping / querier），以及随 `files/` 打入固件的 `/www/iptv.m3u8`（访问 `http://192.168.1.1/iptv.m3u8`）。
@@ -131,7 +133,7 @@
 | `configs/rtl9617c.config` | RTL9617C 基准配置（公共套件 + 中文 LuCI + 附加插件组合） |
 | `configs/release.config` | 额外网络增强包（BBR / CAKE / flow offload / WireGuard / tproxy / UPnP 等），自动叠加 |
 | `diy-part1.sh` | 复制本地 m-os 包到 `package/`、克隆 OpenClash 到 `package/custom/`、追加 FTTR feeds；修正 `image/Makefile` 并按机型注入 FXS / FTTR 功能包 |
-| `diy-part2.sh` | 移除 bootstrap 依赖、映射 m-os 主题名、注入固件版本 `r16e` 与默认时区 `Asia/Shanghai`、校验 `files/www/iptv.m3u8` |
+| `diy-part2.sh` | 移除 bootstrap 依赖、映射 m-os 主题名、注入固件版本 `r17` 与默认时区 `Asia/Shanghai`、校验 `files/www/iptv.m3u8` |
 | `files/www/iptv.m3u8` | 自定义 IPTV 直播列表，打包至固件 `/www/iptv.m3u8` |
 | `.config` | 旧版兜底配置；workflow 的 `config_file=auto` 会优先使用 `configs/rtl9617c.config` |
 
@@ -145,7 +147,7 @@
 |---|---|
 | 时区 | 修改 `config_generate` 的 `set system.@system[-1].timezone/zonename` 为 **Asia/Shanghai (`CST-8`)** 并强制校验 |
 | IPTV 列表 | 校验并带入 `/www/iptv.m3u8` |
-| 固件版本号 | 由 `diy-part2.sh` 注入 `include/version.mk`，`DISTRIB_RELEASE='r16e'` |
+| 固件版本号 | 由 `diy-part2.sh` 注入 `include/version.mk`，`DISTRIB_RELEASE='r17'` |
 | 默认 LAN / 主机名 | 保持上游默认（`192.168.1.1` / `OpenWrt`） |
 | CPU 默认频率 | 遵循上游首启脚本默认锁定 **1000 MHz**（稳定性优先，可在 LuCI 中按需调整 OPP 档位） |
 

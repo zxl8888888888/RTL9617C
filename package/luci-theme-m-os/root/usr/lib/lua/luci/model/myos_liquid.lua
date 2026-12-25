@@ -89,49 +89,6 @@ function M.rate(v,unit)
  local factors={mbps=1,["mbit/s"]=1,["mbits/s"]=1,gbps=1000,["gbit/s"]=1000,kbps=.001,["kbit/s"]=.001,["kbits/s"]=.001,bps=.000001,["bit/s"]=.000001}
  return factors[suffix] and n*factors[suffix] or nil
 end
-function M.qci(v)
- local s=M.clean(v)
- if s:upper():find("CQI",1,true) then return nil end
- local n=tonumber(s:match("^%d+$") or s:upper():match("QCI[^%d]*(%d+)"))
- if n and n>=1 and n<=255 and n%1==0 then return n end
-end
-function M.qos(fields,source)
- local f={};for k,v in pairs(fields or {}) do f[tostring(k):lower()]=v end
- -- MT5700 infocd keeps raw DSAMBR values in kbps (AT manual 16.17).
- -- QModem and AK68 may already include units; explicit suffixes always win.
- local dl=f.nr5g_ambr_dl or f["ambr dl"] or f.ambr_dl
- local ul=f.nr5g_ambr_ul or f["ambr ul"] or f.ambr_ul
- if source=="AK68 line cache" then dl=f.downlink;ul=f.uplink end
- local five=tonumber(f["5qi"] or f.fiveqi)
- if five and (five<1 or five>255 or five%1~=0) then five=nil end
- local mt5700=source=="infocd cache" and tostring(f.model or ""):upper():find("MT5700",1,true)
- local unit=f.ambr_unit or (mt5700 and "kbps" or "Mbps")
- -- This specific producer's CQI key comes from CGEQOSRDP/C5GQOSRDP,
- -- not radio channel quality. Never alias CQI for other modem adapters.
- local qci=M.qci(f.qci)
- if not qci and mt5700 then qci=M.qci(f.cqi) end
- return {down_mbps=M.rate(dl,unit),up_mbps=M.rate(ul,unit),qci=qci,fiveqi=five,source=source}
-end
-function M.nbcpe()
- -- Direct reader of the supplied myos-nbcpe-status 30-line schema. Its Python
- -- wrapper would fork additional processes; no need to run it on each sample.
- local raw=M.read("/tmp/cpe_cell-AK68.file",65536):gsub("\r","")
- local lines={};for line in (raw.."\n"):gmatch("([^\n]*)\n") do lines[#lines+1]=M.clean(line) end
- if #lines<30 or (lines[1] or ""):find("未检测到信息",1,true) then return nil end
- local keys={"manufacturer","name","revision","temperature","cached_at","sim_label","ISP","IMEI","IMSI","ICCID","phone","network_mode","signal_percent","RSSI","RSRQ","RSRP","SINR","plmn","LAC","CID","Band","ARFCN","PCI","APN","downlink","uplink","QCI","carrier_aggregation","ca2","ca3"}
- local f={};for i,k in ipairs(keys) do f[k]=lines[i] end
- local m={model=f.name,revision=f.revision,isp=f.plmn:gsub("[%s/]",""),operator=f.ISP,mode=f.network_mode,band=f.Band,rsrp=M.number(f.RSRP),rsrq=M.number(f.RSRQ),sinr=M.number(f.SINR),temp=M.number(f.temperature),pci=f.PCI,cell=f.CID,earfcn=f.ARFCN,
- simno=({["外置SIM卡"]="1",["内置SIM1"]="2"})[f.sim_label],sim_label=f.sim_label,iccid=f.ICCID,simstatus=f.ICCID~="" and "READY" or nil,apn=f.APN,dev="port5",qos=M.qos(f,"AK68 line cache")}
- m.band_detail=f.Band
- m.band=f.Band:match("[NnBb]%d+") or f.Band
- local carriers={}
- for _,v in ipairs({f.carrier_aggregation,f.ca2,f.ca3}) do
-  if v~="" and v~="-" and v~="Loss-in" then carriers[#carriers+1]=v end
- end
- m.carrier_aggregation=table.concat(carriers," + ")
- local stamp=fs.stat("/tmp/cpe_cell-AK68.file","mtime");m.cache_age=stamp and math.max(0,os.time()-stamp)
- return m
-end
 function M.net_counters()
  local stats={}
  for name,rest in M.read("/proc/net/dev"):gmatch("([^%s]+):%s+([^\n]+)") do

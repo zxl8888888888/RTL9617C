@@ -3,7 +3,7 @@
     "description": "Read MYOS dashboard samples and configure Ping target",
 		"read": {
 			"ubus": {
-				"myos-sampling": [ "fast", "link_quality", "signals" ]
+				"myos-sampling": [ "fast", "link_quality" ]
       },
       "uci": [ "myos_ping" ]
     },

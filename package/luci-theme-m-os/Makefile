@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-theme-m-os
 PKG_VERSION:=1.2.3
-PKG_RELEASE:=17
+PKG_RELEASE:=18
 PKG_LICENSE:=Apache-2.0
 PKGARCH:=all
 

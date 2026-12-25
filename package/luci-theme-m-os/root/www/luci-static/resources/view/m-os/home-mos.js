@@ -4,7 +4,7 @@
 'require rpc';
 
 const firmwareStatus = rpc.declare({object:'myos.update',method:'status'});
-const samplingRPC=Object.fromEntries(['fast','link_quality','signals'].map(method=>[
+const samplingRPC=Object.fromEntries(['fast','link_quality'].map(method=>[
  method,rpc.declare({object:'myos-sampling',method,reject:true,nobatch:true,
   params:method==='fast'?['traffic_since','quality_since']:[]})
 ]));
@@ -230,62 +230,6 @@ return view.extend({
   });
   return d;
  },
- scheduleSignals:function(delay){
-  clearTimeout(this.signalTimer);this.signalTimer=null;
-  if(document.hidden||this.paused||this.disposed||!this.root?.isConnected||!['c5800688','c8688','nbcpe688','c2000max','c2000ultra'].includes(this.previous?.profile))return;
-  this.signalTimer=setTimeout(()=>this.refreshSignals(),delay==null?this.intervals().fast:delay);
- },
- refreshSignals:function(){
-  clearTimeout(this.signalTimer);this.signalTimer=null;
-  if(document.hidden||this.paused||this.disposed||!this.root?.isConnected||!['c5800688','c8688','nbcpe688','c2000max','c2000ultra'].includes(this.previous?.profile))return Promise.resolve();
-  if(this.signalRequest)return this.signalRequest;
-  if(this.dragging){this.scheduleSignals(1000);return Promise.resolve();}
-  const started=performance.now();
-  this.signalRequest=this.sampleRequest('signals','modem_refresh',{query:{signals:1},timeout:30000})
-   .then(data=>{
-    if(this.disposed||!this.root.isConnected)return;
-    const signals={};
-    Object.entries(data.signals||{}).forEach(([id,value])=>{
-     const current={...value};
-     ['rsrp','rsrq','sinr','operator','rat','band','band_summary','band_detail','carrier_aggregation',
-      'sim','sim_label','pin','apn','pci','cell','arfcn','temperature',
-      'selected_sim','selected_sim_label','selected_sim_type'].forEach(key=>{current[key]=value[key]??null;});
-     current.carriers=Array.isArray(value.carriers)?value.carriers:[];
-     current.qos=value.qos||{};
-     signals[id]=current;
-    });
-    list(this.previous?.modems).forEach(m=>{if(!signals[m.id])signals[m.id]={rsrp:null,rsrq:null,sinr:null,carriers:[]};});
-    this.liveSignals=signals;
-    this.signalErrors=data.errors||{};
-   })
-   .catch(e=>{
-    this.signalErrors={service:e.message};
-    this.liveSignals=Object.fromEntries(list(this.previous?.modems).map(m=>[m.id,{rsrp:null,rsrq:null,sinr:null,carriers:[]}]));
-   })
-   .finally(()=>{
-    this.signalRequest=null;
-    if(!this.disposed&&!document.hidden&&!this.dragging&&!this.paused&&this.root.isConnected&&this.previous){
-     this.renderModems(this.previous);this.layout?.reconcile(this.previous);
-    }
-    this.scheduleSignals(Math.max(250,this.intervals().fast-(performance.now()-started)));
-   });
-  return this.signalRequest;
- },
- refreshQModem:function(d){
-  if(!['c2000max','c2000ultra'].includes(d.profile)||document.hidden||this.modemRefresh||Date.now()<(this.modemNext||0))return Promise.resolve();
-  this.modemNext=Date.now()+30000;
-  this.modemRefresh=request.get(L.url('admin','myos','modem_refresh'),{cache:false,timeout:30000})
-   .then(r=>{
-    if(!r.ok)throw new Error('HTTP '+r.status);
-    const data=r.json();
-    if(Object.keys(data.errors||{}).length)throw new Error('模组信息暂不可用');
-    if(d.profile==='c2000max')this.maxSim=data.sim;
-    this.modemFailure=null;
-   })
-   .catch(e=>{this.modemFailure=e.message;})
-   .finally(()=>{this.modemRefresh=null;});
-  return this.modemRefresh;
- },
  restoreChartHistory:function(data){
   try{
    const saved=JSON.parse(sessionStorage.getItem(chartHistoryKey));
@@ -314,7 +258,7 @@ return view.extend({
    this.previous=this.initialSample;
    this.trafficPrevious={sample:this.initialSample.sample,boot:this.initialSample.boot,uplinks:list(this.initialSample.uplinks)};
   }
-  this.initialSample=null;this.liveSignals={};this.signalErrors={};
+  this.initialSample=null;
   this.performanceMode='realtime';
   try{
    const saved=localStorage.getItem('myos-liquid-performance-v3');
@@ -336,7 +280,7 @@ return view.extend({
    node('div','m-overview-row m-layout-zone',['product','resources','ports','uplinks'].map(slot)),
    node('div','m-dashboard-grid',[
     node('div','m-main-column m-layout-zone',[slot('traffic'),slot('clients'),slot('network'),slot('usage')]),
-    node('div','m-side-column m-layout-zone',['quality','modems','wifi','topology','health','management'].map(slot)),
+    node('div','m-side-column m-layout-zone',['quality','wifi','topology','health','management'].map(slot)),
     node('div','m-layout-bottom m-layout-zone',['events','controls','version'].map(slot))
    ])
   ]);
@@ -351,7 +295,7 @@ return view.extend({
    this.update(initial);
   }
   this.onVisibility=()=>{
-   clearTimeout(this.sampleTimer);clearTimeout(this.signalTimer);clearTimeout(this.qualityTimer);this.signalTimer=null;
+   clearTimeout(this.sampleTimer);clearTimeout(this.qualityTimer);
    if(document.hidden){this.samplingLeftAt=Date.now();this.saveChartHistory();}
    else this.resumeSampling();
   };
@@ -360,12 +304,12 @@ return view.extend({
    if(!document.hidden&&!this.disposed&&Date.now()-(this.lastSampleAt||0)>this.intervals().fast*2)
     this.resumeSampling();
   });
-  window.addEventListener('pagehide',()=>{this.samplingLeftAt=Date.now();this.saveChartHistory();this.disposed=true;clearTimeout(this.sampleTimer);clearTimeout(this.signalTimer);clearTimeout(this.qualityTimer);this.signalTimer=null;this.layout?.destroy();});
+  window.addEventListener('pagehide',()=>{this.samplingLeftAt=Date.now();this.saveChartHistory();this.disposed=true;clearTimeout(this.sampleTimer);clearTimeout(this.qualityTimer);this.layout?.destroy();});
   window.addEventListener('pageshow',event=>{if(event.persisted){this.disposed=false;this.layout?.reconcile(this.previous);this.resumeSampling();}});
   setTimeout(()=>{
    if(!this.root.isConnected)return;
    if(window.MYOSLayout)this.layout=window.MYOSLayout(this);
-   this.scheduleNext(120);this.scheduleSignals(0);this.scheduleQuality(0);
+   this.scheduleNext(120);this.scheduleQuality(0);
    if(typeof IntersectionObserver!=='undefined'){this.chartVisibility=new IntersectionObserver(entries=>{this.chartInView=entries.some(e=>e.isIntersecting);if(this.chartInView&&this.previous)this.drawTraffic(this.previous,this.lastRates?.down,this.lastRates?.up);});this.chartVisibility.observe(this.parts.traffic);}
    window.dispatchEvent(new Event('myos:layout'));
   },0);
@@ -378,7 +322,7 @@ return view.extend({
    this.samplingPauseUntil=Date.now()+trafficWindow*1000;
   this.samplingLeftAt=0;
   this.setSamplingState('resuming');
-  this.scheduleNext(0);this.scheduleSignals(0);
+  this.scheduleNext(0);
   if(!this.routerQualityHistory)this.scheduleQuality(0);
  },
  setSamplingState:function(state){
@@ -479,15 +423,6 @@ return view.extend({
   this.setSamplingState('live');
   this.refreshFirmwareNotice();
 
-  if(d.profile==='c2000max'&&this.maxSim){
-   list(d.modems).forEach(m=>{
-    if(m.id!==this.maxSim.modem)return;
-    m.sim=this.maxSim.actual||null;
-    m.sim_label=({'1':'SIM 卡 1','2':'SIM 卡 2','3':'内置卡 1'})[m.sim]||null;
-    if(this.maxSim.cpin)m.pin=this.maxSim.cpin.toUpperCase();
-   });
-  }
-
   this.recordEvents(d,prev,light);this.renderTopology(d);this.renderHealth(d);this.renderEvents(d);this.renderPorts(d);this.renderProduct(d);this.renderUplinks(d);
   this.drawTraffic(d,down,up);this.renderResources(d,cpu);
   if(!light)this.updateQualityLinks(d);
@@ -495,68 +430,10 @@ return view.extend({
    this.setPingSettings(ping);
    this.updateQualityHistory(qualityHistory,reboot,d.ts);
   }
-  if(!light){this.renderModems(d);this.renderNetwork(d);this.renderWifi(d);this.renderClients(d);this.renderVersion(d);}
-  if(!light)this.refreshQModem(d);
+  if(!light){this.renderNetwork(d);this.renderWifi(d);this.renderClients(d);this.renderVersion(d);}
   if(this.layout)this.layout.reconcile(d);
   if(!light)window.dispatchEvent(new Event('myos:layout'));
-  if(!this.signalTimer&&!this.signalRequest)this.scheduleSignals(0);
 
- },
- renderModems:function(d){
-  const modems=list(d.modems).map(m=>{
-   const signal=this.liveSignals?.[m.id];
-   return signal?{...m,...signal,carriers:signal.carriers??list(m.carriers).map(c=>c.index===0?{...c,...signal}:c)}:m;
-  });
-  const data={modems,interfaces:d.interfaces,modemFailure:this.modemFailure,signalErrors:this.signalErrors};
-  this.parts.modems.hidden=d.profile==='n5000'&&!list(d.modems).length;
-  this.replace('modems',data,()=>{
-   const cells=list(modems).slice();
-   if(d.profile==='c5800688'){
-    const order={cpe:0,cpe1:1};
-    cells.sort((a,b)=>(order[a.id]??2)-(order[b.id]??2));
-   }
-   return card('蜂窝网络','▥',cells.length?node('div','',cells.map(m=>{
-    const nets=list(d.interfaces).filter(n=>n.device===m.device&&n.up);
-    const ip=list(m.ipv4).length?m.ipv4:nets.flatMap(n=>list(n.ipv4));
-    const v6=list(m.ipv6).length?m.ipv6:nets.flatMap(n=>list(n.ipv6));
-    const carriers=d.profile==='c5800688'?list(m.carriers):[],carrierCount=d.profile==='c5800688'?m.carrier_count:0;
-    const rat=text(m.rat),band=(d.profile==='c5800688'&&m.band_summary)||(m.band?String(m.band).split(/[, +]+/).sort((a,b)=>Number(b.match(/\d+/)?.[0]||0)-Number(a.match(/\d+/)?.[0]||0)).map(b=>/^\d+$/.test(b)?(/NR|5G/i.test(rat)?'n':'B')+b:b).join(' + '):'—');
-    const reported=(value,unit)=>value==null||value===''?'未上报':String(value)+(unit||'');
-    const metric=(label,value,unit)=>node('div','',[node('label','',label),node('strong','',value==null?'—':String(value)),node('small','',unit)]);
-    const qos=m.qos||{},rate=v=>v==null?'未获取':Number(v).toLocaleString('zh-CN',{maximumFractionDigits:3})+' Mbps';
-    const contract=node('div','m-contract',[
-     node('div','',[node('label','','签约下行'),node('strong','',rate(qos.down_mbps))]),
-     node('div','',[node('label','','签约上行'),node('strong','',rate(qos.up_mbps))]),
-     node('div','',[node('label','','QCI'),node('strong','',qos.qci==null?'未获取':String(qos.qci))])
-    ]);
-    const detail=E('details',{'class':'m-inline-details','data-key':m.id},[
-     node('summary','','更多蜂窝详情'),
-     kv([['模组版本',m.firmware],['APN',m.apn],['PCI',m.pci],['小区',m.cell],['ARFCN',m.arfcn],
-       ...(['nbcpe688','c8688','c5800688'].includes(d.profile)?[['频段与带宽',m.band_detail],['载波聚合',m.carrier_aggregation]]:[]),
-       ['模组温度',m.temperature!=null?m.temperature+' °C':null],['签约信息来源',qos.source],['5QI（独立字段）',qos.fiveqi],['IPv4',addresses(ip)],['IPv6',addresses(v6)]]),
-     ...carriers.map(c=>node('div','',[
-      node('h4','m-cell-subtitle',c.label+' · '+reported(c.band)),
-      kv([['PCI',reported(c.pci)],['Cell ID',reported(c.cell)],
-       ['下行频点',reported(c.dl_fcn)],['上行频点',reported(c.ul_fcn)],
-       ['下行带宽',reported(c.down_mhz,' MHz')],['上行带宽',reported(c.up_mhz,' MHz')],
-       ['RSRP',reported(c.rsrp,' dBm')],['RSRQ',reported(c.rsrq,' dB')],['SINR',reported(c.sinr,' dB')]])
-     ]))
-    ]);
-    const signalError=this.signalErrors?.[m.id]||this.signalErrors?.service||this.modemFailure;
-    return node('div','m-cell'+(d.profile==='nbcpe688'?' m-cell-nbcpe':''),[
-     node('div','m-cell-head',[
-      node('div','',[node('div','m-cell-title',[text(m.operator),badge(m.rat||'制式未获取','blue'),...(carrierCount>1?[badge(carrierCount+'CC','blue')]:[])]),node('div','m-cell-subtitle',text(m.label)+' · '+text(m.model))]),
-      badge(ip.length||v6.length?'已获取地址':'地址未获取',ip.length||v6.length?'good':'')
-     ]),
-     node('div','m-signal',[metric('RSRP',m.rsrp,'dBm'),metric('RSRQ',m.rsrq,'dB'),metric('SINR',m.sinr,'dB'),metric('频段',band,'')]),contract,
-     kv([...(m.selected_sim?[['已选卡槽',m.selected_sim_label||('SIM '+m.selected_sim+(m.selected_sim_type?' · '+m.selected_sim_type:''))]]:[]),
-       ['当前 SIM',m.sim_label||(m.sim?'SIM '+m.sim:null)],['数据接口',m.device],
-       ['识卡状态',m.pin==='0'||m.pin==='READY'?'已就绪':m.pin!=null?'状态 '+m.pin:null]]),
-     detail,...(signalError?[node('div','m-cell-age','信号读取失败：'+signalError)]:[])
-    ]);
-   })):node('p','m-empty','暂无模组缓存，网络接口状态见下方。'),node('div','m-action-buttons',[
-    link('管理蜂窝',d.profile==='nbcpe688'?'admin/modem-AK68/nets':(d.profile==='c2000ultra'||d.profile==='c2000max')?'admin/modem/qmodem/overview':'admin/modem')]));
-  });
  },
  initPortDialog:function(){
   this.portDialogTitle=E('h2',{id:'m-port-dialog-title'},'端口详情');
@@ -680,7 +557,7 @@ return view.extend({
  },
  renderProduct:function(d){
   this.replace('product',{board:d.board,profile:d.profile,uptime:Math.floor((d.system.uptime||0)/60)},()=>{
-   const img=E('img',{class:'m-product-image m-product-apple',decoding:'async',width:128,height:112,src:L.media('brand.png')+'?v=20261225-r17',alt:'m-os'});
+   const img=E('img',{class:'m-product-image m-product-apple',decoding:'async',width:128,height:112,src:L.media('brand.png')+'?v=20261225-r18',alt:'m-os'});
    img.addEventListener('error',()=>img.replaceWith(node('div','m-generic-device','▤')),{once:true});
    return node('section','m-card m-product',[
     img,node('div','m-product-copy',[
@@ -1145,7 +1022,7 @@ return view.extend({
   const select=E('select',{'aria-label':'首页采样模式'},
    Object.entries(samplingModes).map(([value,mode])=>E('option',{value},mode.label+' · '+mode.fast/1000+' 秒 / '+mode.slow/1000+' 秒')));
   select.value=this.performanceMode;
-  select.addEventListener('change',()=>{this.performanceMode=select.value;this.setSamplingState('live');try{localStorage.setItem('myos-liquid-performance-v3',select.value);}catch(_){}this.fullNext=0;this.scheduleNext(50);this.scheduleSignals(0);this.scheduleQuality(0);});
+  select.addEventListener('change',()=>{this.performanceMode=select.value;this.setSamplingState('live');try{localStorage.setItem('myos-liquid-performance-v3',select.value);}catch(_){}this.fullNext=0;this.scheduleNext(50);this.scheduleQuality(0);});
   const themeUpdateStatus=E('p',{class:'m-muted',role:'status',hidden:''});
   const themeProgress=E('progress',{'aria-label':'主题下载进度',hidden:''});
   const refreshTheme=E('button',{type:'button',class:'m-copy-button',hidden:'',click:()=>location.reload()},'刷新页面');
@@ -1218,7 +1095,7 @@ return view.extend({
     E('button',{type:'button',class:'m-pill-button',click:()=>this.layout?.picker()},'添加 / 隐藏卡片'),
     E('button',{type:'button',class:'m-pill-button',click:()=>this.layout?.reset()},'恢复默认布局')
    ]),node('label','m-performance-label',['采样模式',select]),
-   node('p','m-cell-age','前者采集流量、系统资源、Ping 和蜂窝信号，后者刷新终端与网络状态。后台页面停止采样。'),
+   node('p','m-cell-age','前者采集流量、系统资源与 Ping，后者刷新终端与网络状态。后台页面停止采样。'),
    node('div','m-theme-update',[
     node('div','m-action-buttons',[checkTheme,installTheme,refreshTheme]),
     themeUpdateStatus,themeProgress
@@ -1275,7 +1152,7 @@ return view.extend({
   const m=d.system.memory||{},available=m.available!=null?m.available:(m.free||0)+(m.buffered||0)+(m.cached||0);
   const rows=[],errors=Object.keys(d.errors||{}),cpu=list(d.temperatures).find(t=>t.name==='CPU');
   if(!d.cpu||!m.total)rows.push(['部分系统指标未读取','CPU 或内存数据缺失，无法完整判断资源状态。','warn']);
-  if(!list(d.uplinks).length)rows.push(['未读取到默认出口','检查 WAN / 蜂窝接口和默认路由。','warn']);
+  if(!list(d.uplinks).length)rows.push(['未读取到默认出口','检查 WAN 接口和默认路由。','warn']);
   if(cpu&&cpu.value>=85)rows.push(['设备温度较高',Number(cpu.value).toFixed(1)+' °C · 提醒阈值 85 °C，非厂商限值。','warn']);
   if(m.total&&available/m.total<.1)rows.push(['可用内存低于 10%','请检查进程和当前服务负载。','warn']);
   if(this.cpuReading!=null&&this.cpuReading>=90)rows.push(['CPU 当前占用较高',this.cpuReading.toFixed(1)+'% · 关注持续高负载。','warn']);
