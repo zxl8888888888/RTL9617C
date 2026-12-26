@@ -37,7 +37,7 @@ on:
         default: ''
         type: string
       branch:
-        description: '源码分支（auto=按 source 自动匹配：crysister→master，lyq1996/fork→refactor；也可手填覆盖）'
+        description: '源码分支（auto：crysister→master，其他含 source_repo→refactor；也可手填覆盖）'
         required: false
         default: 'auto'
       soc:
@@ -65,7 +65,7 @@ env:
   # 默认走 crysister/rtl9617c-immortalwrt（ImmortalWrt 树，master）；lyq1996 为原生 OpenWrt 树；
   # fork 是自定义源码入口：优先使用 source_repo 输入，留空时兼容旧的 jsntit 镜像。
   REPO_URL: ${{ github.event.inputs.source_repo || (github.event.inputs.source == 'fork' && 'https://github.com/jsntit/rtl9617c-openwrt' || (github.event.inputs.source == 'lyq1996/rtl9617c-openwrt' && 'https://github.com/lyq1996/rtl9617c-openwrt' || 'https://github.com/crysister/rtl9617c-immortalwrt')) }}
-  REPO_BRANCH: ${{ (github.event.inputs.branch && github.event.inputs.branch != 'auto') && github.event.inputs.branch || ((github.event.inputs.source || 'crysister/rtl9617c-immortalwrt') == 'crysister/rtl9617c-immortalwrt' && 'master' || 'refactor') }}
+  REPO_BRANCH: ${{ (github.event.inputs.branch && github.event.inputs.branch != 'auto') && github.event.inputs.branch || ((github.event.inputs.source_repo || github.event.inputs.source || 'crysister/rtl9617c-immortalwrt') == 'crysister/rtl9617c-immortalwrt' && 'master' || 'refactor') }}
   SOC: ${{ github.event.inputs.soc || 'rtl9617c' }}
   FORCE_REBUILD: ${{ github.event.inputs.force_rebuild || 'false' }}
   TZ: Asia/Shanghai
@@ -80,6 +80,8 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@v7.0.1
+      with:
+        persist-credentials: false
 
     - name: 参数自检
       env:
@@ -104,7 +106,7 @@ jobs:
         fi
 
         # cache 的可见性按分支隔离：一个 run 能读「当前分支」和「默认分支」的 cache。
-        # 所以在默认分支（main）上跑，存下的工具链所有分支都能用；
+        # 所以在默认分支（build-pt1570）上跑，存下的工具链所有分支都能用；
         # 在别的分支上跑，只有那个分支能用，等于白编。
         DEFAULT_BRANCH=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" \
           -H "Accept: application/vnd.github+json" \
@@ -233,43 +235,9 @@ jobs:
         fi
 
     - name: 修正缓存时间戳
-      # 源码刚 clone（mtime=现在），缓存里的戳记是几天前 → make 会判定全部要重编。
-      #
-      # 第 2 批必须推到「未来」，理由与 openwrt-builder.yml 同一段注释：
-      #   tools/Makefile 的 $(STAGING_DIR)/.prepared: $(TMP_DIR)/.build
-      #   tmp/ 不在缓存里，每次 make 新建，mtime = 现在 → .prepared 被判过期 →
-      #   toolchain/compile 跟着被判过期 → 明明「缓存已存在」还是重编 26 分钟。
-      # 这里不推未来，Toolchain Builder 自己就会出现「need_build=false 但很慢」。
+      # 逻辑见 .github/scripts/repair-toolchain-timestamps.sh（与固件构建共用）。
       if: env.FORCE_REBUILD != 'true' && steps.restore.outputs.cache-matched-key != ''
-      run: |
-        cd /workdir/openwrt
-        DIRS="staging_dir/host build_dir/host"
-        for d in staging_dir/toolchain-* build_dir/toolchain-*; do [ -d "$d" ] && DIRS="$DIRS $d"; done
-
-        FUT=$(date -d 'now + 6 hours' '+%Y-%m-%d %H:%M:%S')
-        echo "戳记统一推到: ${FUT}"
-
-        # 第 1 批：非戳记文件 → 现在
-        find $DIRS -type f ! -path '*/stamp/*' ! -name '.built*' ! -name '.configured*' \
-          ! -name '.prepared*' ! -name '.installed*' -exec touch -h {} + 2>/dev/null || true
-
-        # 第 2 批：戳记 → 未来同一个绝对时刻（不要分几次 touch，避免微秒差）
-        find $DIRS \( -path '*/stamp/*' -o -name '.built*' -o -name '.configured*' \
-             -o -name '.prepared*' -o -name '.installed*' \) \
-          -exec touch -h -d "$FUT" {} + 2>/dev/null || true
-
-        # staging_dir/.prepared 不在 DIRS 里（DIRS 只有 staging_dir/host/*），单独补
-        for f in staging_dir/.prepared staging_dir/host/.prepared; do
-          if [ -e "$f" ]; then
-            touch -h -d "$FUT" "$f"
-            echo "✅ 已推到未来: $f"
-          else
-            echo "::warning::$f 不存在（tools 大概没编完过）"
-          fi
-        done
-
-        echo "tools 戳记: $(ls staging_dir/host/stamp/.tools_compile_* 2>/dev/null | wc -l) 个"
-        echo "工具链完成戳: $(ls staging_dir/toolchain-*/stamp/.gcc_final_installed 2>/dev/null | wc -l) 个"
+      run: bash "$GITHUB_WORKSPACE/.github/scripts/repair-toolchain-timestamps.sh" /workdir/openwrt
 
     - name: 编译工具链
       id: build

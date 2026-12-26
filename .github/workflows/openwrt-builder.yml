@@ -10,7 +10,6 @@
 name: RTL9617C OpenWrt Builder
 
 on:
-  repository_dispatch:
   workflow_dispatch:
     inputs:
       source:
@@ -28,7 +27,7 @@ on:
         default: ''
         type: string
       branch:
-        description: '源码分支（auto=按 source 自动匹配：crysister→master，lyq1996/fork→refactor；也可手填覆盖）'
+        description: '源码分支（auto：crysister→master，其他含 source_repo→refactor；也可手填覆盖）'
         required: false
         default: 'auto'
       soc:
@@ -112,12 +111,11 @@ env:
   BUILD_ROOT: /workdir
   # 默认走 crysister/rtl9617c-immortalwrt（ImmortalWrt 树，master）；lyq1996 为原生 OpenWrt 树；
   # fork 是自定义源码入口：优先使用 source_repo 输入，留空时兼容旧的 jsntit 镜像。
-  SOURCE: ${{ github.event.inputs.source || 'crysister/rtl9617c-immortalwrt' }}
+  SOURCE: ${{ github.event.inputs.source_repo && 'fork' || github.event.inputs.source || 'crysister/rtl9617c-immortalwrt' }}
   REPO_URL: ${{ github.event.inputs.source_repo || (github.event.inputs.source == 'fork' && 'https://github.com/jsntit/rtl9617c-openwrt' || (github.event.inputs.source == 'lyq1996/rtl9617c-openwrt' && 'https://github.com/lyq1996/rtl9617c-openwrt' || 'https://github.com/crysister/rtl9617c-immortalwrt')) }}
-  REPO_BRANCH: ${{ (github.event.inputs.branch && github.event.inputs.branch != 'auto') && github.event.inputs.branch || ((github.event.inputs.source || 'crysister/rtl9617c-immortalwrt') == 'crysister/rtl9617c-immortalwrt' && 'master' || 'refactor') }}
+  REPO_BRANCH: ${{ (github.event.inputs.branch && github.event.inputs.branch != 'auto') && github.event.inputs.branch || ((github.event.inputs.source_repo || github.event.inputs.source || 'crysister/rtl9617c-immortalwrt') == 'crysister/rtl9617c-immortalwrt' && 'master' || 'refactor') }}
 
   FEEDS_CONF: ''
-  CONFIG_FILE: .config
   DIY_P1_SH: diy-part1.sh
   DIY_P2_SH: diy-part2.sh
 
@@ -136,13 +134,16 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 
-# GITHUB_TOKEN 权限显式声明：本仓库默认是 read（新建仓库的 GitHub 默认值），
-# 不写这一段的话 release 上传会报 Resource not accessible by integration。
-permissions:
-  contents: write   # 建 release / 传 assets / 打 tag
-  actions: write    # 删除旧 workflow run
 jobs:
   build:
+    # 构建 job 不再写仓库：只有发布 job 才拿 contents:write。
+    # actions:write 仍用于 actions/cache 的写入和清理；checkout 不持久化 token。
+    permissions:
+      contents: read
+      actions: write
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+      artifact_name: ${{ steps.compile.outputs.artifact_name }}
     # ponwrt 走 ImmortalWrt 主线（内核 6.18），用 24.04 而非模板默认的 22.04：
     # 22.04 的 gcc-11 / python3.10 编 6.18 内核与新版 host 工具时会踩坑
     runs-on: ubuntu-24.04
@@ -150,6 +151,22 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: 读取版本号
+      id: version
+      run: |
+        if [ ! -s VERSION ]; then
+          echo "::error::缺少仓库根目录 VERSION 文件"
+          exit 1
+        fi
+        V=$(tr -d '[:space:]' < VERSION)
+        case "$V" in
+          ''|*[!A-Za-z0-9._+-]*) echo "::error::VERSION 内容无效: '$V'"; exit 1 ;;
+        esac
+        echo "value=$V" >> "$GITHUB_OUTPUT"
+        echo "固件版本: $V"
 
     - name: 环境自检
       run: |
@@ -185,9 +202,9 @@ jobs:
     - name: Clone source code
       working-directory: /workdir
       run: |
-        df -hT $PWD
+        df -hT "$PWD"
         git clone --single-branch -b "$REPO_BRANCH" "$REPO_URL" openwrt
-        ln -sf /workdir/openwrt $GITHUB_WORKSPACE/openwrt
+        ln -sf /workdir/openwrt "$GITHUB_WORKSPACE/openwrt"
         cd openwrt
         echo "上游提交: $(git rev-parse --short HEAD)"
         git log -1 --pretty=format:'  日期: %ci%n  标题: %s%n'
@@ -218,10 +235,7 @@ jobs:
 
     - name: Load custom configuration
       run: |
-        # 配置加载优先级：
-        #   1) configs/<profile>.config   按机型的精细配置（自己调过就用这个）
-        #   2) configs/<soc>.config       ponwrt 官方全量配置，机型由下一步收敛
-        #   3) .config                    workspace 根目录的兜底
+        # configs/rtl9617c.config 是唯一基准配置；不再保留根目录 .config 兜底。
         CFG=""
         if [ "$CONFIG_NAME" = "auto" ]; then
           if [ -e "configs/${PROFILE}.config" ]; then
@@ -233,28 +247,12 @@ jobs:
           CFG="$CONFIG_NAME"
         fi
 
-        if [ -n "$CFG" ] && [ -e "$CFG" ]; then
-          cp "$CFG" openwrt/.config
-          echo "✅ 已加载配置: $CFG"
-        elif [ -e "$CONFIG_FILE" ] && [ "$(wc -l < "$CONFIG_FILE")" -gt 5 ]; then
-          cp "$CONFIG_FILE" openwrt/.config
-          echo "✅ 已加载配置: $CONFIG_FILE（configs/ 下没有 ${CFG}）"
-        else
-          echo "::error::找不到任何可用的配置（configs/${PROFILE}.config、configs/${SOC}.config、.config 都不存在）"
+        if [ -z "$CFG" ] || [ ! -e "$CFG" ]; then
+          echo "::error::找不到配置文件: '${CFG:-<空>}'（config_file=auto 会找 configs/${PROFILE}.config 或 configs/${SOC}.config）"
           exit 1
         fi
-
-        # release.config：ponwrt 官方发布版的额外包（BBR / cake / tproxy / wireguard 等）
-        # 以追加方式合并，已存在的同名符号以先出现的为准，所以放最后只补缺失项
-        if [ -e configs/release.config ]; then
-          echo "--- 叠加 configs/release.config 的额外包 ---"
-          while IFS= read -r line; do
-            [ -z "$line" ] && continue
-            case "$line" in \#*) continue ;; esac
-            sym="${line%%=*}"
-            grep -q "^${sym}=" openwrt/.config || echo "$line" >> openwrt/.config
-          done < configs/release.config
-        fi
+        cp "$CFG" openwrt/.config
+        echo "✅ 已加载配置: $CFG"
 
         [ -e files ] && mv files openwrt/files
         chmod +x "$DIY_P2_SH"
@@ -605,82 +603,16 @@ jobs:
           toolchain-${{ steps.tc.outputs.fingerprint }}
 
     - name: 修正缓存恢复出来的时间戳
-      # 源码是本次刚 clone 的（mtime = 现在），而缓存里的戳记 mtime 是几天前。
-      # make 按「prereq 比 target 新就重编」判断，于是会认为源码更新过 → 全部重编。
-      #
-      # 分两批 touch：
-      #   第 1 批 普通文件（源码/对象文件）      → 现在
-      #   第 2 批 戳记（stamp/、.built、.prepared…）→ 未来（now + 6h）
-      #
-      # ★ 第 2 批必须推到「未来」，不是「现在」。原因：
-      #
-      #     tools/Makefile:
-      #       $(STAGING_DIR)/.prepared: $(TMP_DIR)/.build
-      #     toolchain/Makefile:
-      #       $(curdir)//compile = $(STAGING_DIR)/.prepared $(TOOLCHAIN_DIR)/info.mk $(tools/stamp-compile)
-      #
-      #   tmp/ 不在缓存里，每次 make 都新建，tmp/.build 的 mtime = 本次构建开始时刻，
-      #   永远比 touch 到「现在」的 .prepared 新 → .prepared 规则重跑 →
-      #   $(curdir)//compile 的 prereq 变新 → 判定工具链要重编（实测 26.4 分钟）。
-      #   2026-11-10 run 42821007026 就是这样：日志里「Cache hit 1148MB」之后
-      #   照样跑了 toolchain/gcc/initial + final 共 22 分钟。
-      #
-      #   把 .prepared 推到 now+6h 之后，它永远比 tmp/.build 新，这条链就断了。
-      #   6 小时是安全余量：实测整条构建最长 3h12m（run 42821007026）。
-      #
-      # ★ 第 2 批必须用同一个**绝对**时间，不能分几次 `touch -d now+X`。
-      #   否则 .prepared 可能比 .gcc_final_installed 晚几微秒 → 又触发重编。
-      #   make 只在 prereq **严格更新** 时才重编，时间完全相同是安全的。
-      #
-      # 用 cache-matched-key 而不是 cache-hit：restore-keys 前缀命中时
-      # cache-hit 是 'false'，但确实恢复了东西，也需要 touch。
+      # 逻辑见 .github/scripts/repair-toolchain-timestamps.sh（与 Toolchain Builder 共用）。
       if: env.REUSE_TOOLCHAIN == 'true' && steps.tc_cache.outputs.cache-matched-key != ''
-      run: |
-        cd /workdir/openwrt
-        DIRS="staging_dir/host build_dir/host"
-        for d in staging_dir/toolchain-* build_dir/toolchain-*; do [ -d "$d" ] && DIRS="$DIRS $d"; done
-
-        FUT=$(date -d 'now + 6 hours' '+%Y-%m-%d %H:%M:%S')
-        echo "戳记统一推到: ${FUT}"
-
-        echo "--- touch 前 ---"
-        ls -ld --time-style=+%F_%T staging_dir/host/stamp/.tools_compile_* 2>/dev/null | head -3 || true
-
-        # 第 1 批：非戳记文件 → 现在
-        find $DIRS -type f \
-          ! -path '*/stamp/*' ! -name '.built*' ! -name '.configured*' \
-          ! -name '.prepared*' ! -name '.installed*' \
-          -exec touch -h {} + 2>/dev/null || true
-
-        # 第 2 批：戳记 → 未来同一个时刻
-        find $DIRS \( -path '*/stamp/*' -o -name '.built*' -o -name '.configured*' \
-             -o -name '.prepared*' -o -name '.installed*' \) \
-          -exec touch -h -d "$FUT" {} + 2>/dev/null || true
-
-        # staging_dir/.prepared 不在 DIRS 里（DIRS 只有 staging_dir/host/*），单独补。
-        # 它正是 tools/Makefile 里 $(STAGING_DIR)/.prepared: $(TMP_DIR)/.build 的目标。
-        for f in staging_dir/.prepared staging_dir/host/.prepared; do
-          if [ -e "$f" ]; then
-            touch -h -d "$FUT" "$f"
-            echo "✅ 已推到未来: $f"
-          else
-            echo "::warning::$f 不存在（tools 大概没编完过，tools 阶段会重跑）"
-          fi
-        done
-
-        echo "--- touch 后 ---"
-        ls -ld --time-style=+%F_%T staging_dir/host/stamp/.tools_compile_* 2>/dev/null | head -3 || true
-        ls -ld --time-style=+%F_%T staging_dir/.prepared 2>/dev/null || true
-        echo "✅ tools 戳记: $(ls staging_dir/host/stamp/.tools_compile_* 2>/dev/null | wc -l) 个"
-        echo "✅ host 编译戳记: $(find build_dir/host -name '.built' 2>/dev/null | wc -l) 个"
-        echo "✅ 工具链完成戳: $(ls staging_dir/toolchain-*/stamp/.gcc_final_installed 2>/dev/null | wc -l) 个"
+      run: bash "$GITHUB_WORKSPACE/.github/scripts/repair-toolchain-timestamps.sh" /workdir/openwrt
 
     - name: 工具链复用结果
       run: |
         KEY="toolchain-v3-${{ steps.tc.outputs.fingerprint }}"
         MATCHED="${{ steps.tc_cache.outputs.cache-matched-key }}"
         HIT="${{ steps.tc_cache.outputs.cache-hit }}"
-        TOOLS_STAMP=$(ls /workdir/openwrt/staging_dir/host/stamp/.tools_compile_* 2>/dev/null | wc -l)
+        TOOLS_STAMP=$(find /workdir/openwrt/staging_dir/host/stamp -maxdepth 1 -name '.tools_compile_*' 2>/dev/null | wc -l)
 
         if [ "$REUSE_TOOLCHAIN" != "true" ]; then
           echo "::notice::已选择「不复用工具链」，本次将从头编译工具链（会慢 20~40 分钟）"
@@ -788,7 +720,7 @@ jobs:
         export RTL9617C_USE_HOST_RUST=0
         echo "RTL9617C_CARGO=$RTL9617C_CARGO"; "$RTL9617C_CARGO" --version
         echo "$(nproc) thread compile"
-        make -j$(nproc) || make -j1 || make -j1 V=s
+        make -j"$(nproc)" || make -j1 || make -j1 V=s
         echo "status=success" >> "$GITHUB_OUTPUT"
         # 只认「设备选择」行：CONFIG_TARGET_DEVICE_<conf>_DEVICE_<profile>=y
         # 旧写法 '^CONFIG_TARGET.*DEVICE.*=y' 会把 CONFIG_TARGET_PER_DEVICE_ROOTFS=y 也匹配进来，
@@ -799,8 +731,10 @@ jobs:
           | paste -sd'+' - > DEVICE_NAME || true
         DN="$(cat DEVICE_NAME 2>/dev/null | tr -d '\r\n')"
         [ -n "${DN}" ] || DN="${PROFILE}"
+        FDATE="$(date +"%Y%m%d%H%M")"
         echo "DEVICE_NAME=_${DN}" >> "$GITHUB_ENV"
-        echo "FILE_DATE=_$(date +"%Y%m%d%H%M")" >> "$GITHUB_ENV"
+        echo "FILE_DATE=_${FDATE}" >> "$GITHUB_ENV"
+        echo "artifact_name=RTL9617C_firmware_${DN}_${FDATE}" >> "$GITHUB_OUTPUT"
 
     - name: Save toolchain cache
       # 保存条件 = 「key 没有精确存在」（cache-hit != 'true'）。
@@ -860,15 +794,33 @@ jobs:
         name: RTL9617C_firmware${{ env.DEVICE_NAME }}${{ env.FILE_DATE }}
         path: ${{ env.FIRMWARE }}
 
+  publish:
+    name: 发布 Release
+    needs: build
+    if: >-
+      needs.build.result == 'success'
+      && (github.event.inputs.upload_release || 'true') == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: write
+    steps:
+    - name: Download firmware artifact
+      uses: actions/download-artifact@v8.0.2
+      with:
+        name: ${{ needs.build.outputs.artifact_name }}
+        path: firmware
+
     - name: Generate release tag
       id: tag
-      if: steps.compile.outputs.status == 'success' && env.UPLOAD_RELEASE == 'true' && !cancelled()
       run: |
-        echo "release_tag=r19-b27" >> "$GITHUB_OUTPUT"
+        echo "release_tag=${{ needs.build.outputs.version }}" >> "$GITHUB_OUTPUT"
         {
           echo "RTL9617C OpenWrt ${SOC} / ${PROFILE}"
           echo ""
+          echo "- 固件版本: \`${{ needs.build.outputs.version }}\`"
           echo "- 源码: ${SOURCE}@${REPO_BRANCH}"
+          echo "- 构建提交: \`${{ github.sha }}\`"
           echo "- SoC: \`${SOC}\`"
           echo "- 机型: \`${PROFILE}\`"
           echo "- 构建: $(date +'%Y-%m-%d %H:%M:%S %Z')"
@@ -882,32 +834,29 @@ jobs:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       with:
         tag_name: ${{ steps.tag.outputs.release_tag }}
+        # 不填时 action 默认用仓库默认分支建 tag。这里必须指向本次构建的 commit。
+        target_commitish: ${{ github.sha }}
         body_path: release.txt
-        files: ${{ env.FIRMWARE }}/*
+        files: firmware/*
 
     - name: Delete workflow runs
-      if: (!cancelled()) && steps.compile.outputs.status == 'success'
+      if: (!cancelled())
       uses: Mattraks/delete-workflow-runs@v2.1.1
       with:
         retain_days: 0
         keep_minimum_runs: 2
 
-    # 原来用 dev-drprasad/delete-older-releases@master，但它的 action.yml
-    # 至今还是 `using: node20` → 每次发版都吃一条 Node 20 弃用警告。
-    # 上游长期没跟进，改成 runner 自带的 gh CLI，行为等价：
-    #   keep_latest: 3  → 只留最新 3 个
-    #   delete_tags: true → --cleanup-tag 连 tag 一起删
     - name: Remove old Releases
-      if: env.UPLOAD_RELEASE == 'true' && !cancelled() && steps.tag.outputs.status == 'success'
+      if: (!cancelled()) && steps.tag.outputs.status == 'success'
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        GH_REPO: ${{ github.repository }}
       run: |
         echo "现有 release："
         gh release list --limit 100
         # 落文件再 while read：管道会进子 shell；且 `[ -z "$x" ] && continue`
         # 在 bash -e 下整条返回 1 会直接杀脚本，必须写成 if。
-        gh release list --limit 100 --json tagName,createdAt \
-          --jq 'sort_by(.createdAt) | reverse | .[3:] | .[].tagName' > /tmp/old-tags.txt
+        gh release list --limit 100 --json tagName,createdAt           --jq 'sort_by(.createdAt) | reverse | .[3:] | .[].tagName' > /tmp/old-tags.txt
         while IFS= read -r tag; do
           if [ -z "$tag" ]; then
             continue

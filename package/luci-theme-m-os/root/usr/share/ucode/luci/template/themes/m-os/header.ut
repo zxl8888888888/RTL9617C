@@ -10,8 +10,8 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f5f5f7">
 <title>m-os · {{ entityencode(board.hostname ?? 'OpenWrt') }}</title>
-<link rel="icon" type="image/png" href="{{ media }}/brand.png?v=20261225-r18">
-<link rel="apple-touch-icon" href="{{ media }}/brand.png?v=20261225-r18">
+<link rel="icon" type="image/png" href="{{ media }}/brand.png?v=20261226-r19">
+<link rel="apple-touch-icon" href="{{ media }}/brand.png?v=20261226-r19">
 <script>
 document.documentElement.dataset.glass = matchMedia('(prefers-contrast:more), (prefers-reduced-transparency:reduce)').matches ? 'solid' : 'frosted';
 document.documentElement.dataset.appearance = 'light';
@@ -21,9 +21,9 @@ try {
 } catch (_) {}
 document.querySelector('meta[name="theme-color"]').content = document.documentElement.dataset.appearance === 'dark' ? '#090a0c' : '#edf0f4';
 </script>
-<link rel="stylesheet" href="{{ media }}/style.css?v=20261225-r18">
+<link rel="stylesheet" href="{{ media }}/style.css?v=20261226-r19">
 <link rel="stylesheet" href="{{ media }}/liquid.css?v=20261105-black-frost">
-<link rel="stylesheet" href="{{ media }}/refine.css?v=20261225-r18">
+<link rel="stylesheet" href="{{ media }}/refine.css?v=20261226-r19">
 {% if (node?.css): %}<link rel="stylesheet" href="{{ resource }}/{{ node.css }}">{% endif %}
 {% if (css): %}<style>{{ css }}</style>{% endif %}
 <script src="{{ dispatcher.build_url('admin/translations', dispatcher.lang) }}"></script>
@@ -33,7 +33,7 @@ document.querySelector('meta[name="theme-color"]').content = document.documentEl
 {% if (!blank_page): %}
 <a class="m-skip" href="#maincontent">跳至内容</a>
 <aside class="m-sidebar" id="m-sidebar" aria-label="主导航">
- <a class="m-brand" href="{{ dispatcher.build_url('admin/myos') }}"><img class="m-brand-mark" src="{{ media }}/brand.png?v=20261225-r18" alt="m-os"><span>m-os</span></a>
+ <a class="m-brand" href="{{ dispatcher.build_url('admin/myos') }}"><img class="m-brand-mark" src="{{ media }}/brand.png?v=20261226-r19" alt="m-os"><span>m-os</span></a>
  <div class="m-sidebar-device">{{ entityencode(board.model ?? 'OpenWrt') }}</div>
   <a class="m-home" href="{{ dispatcher.build_url('admin/myos') }}"><span class="m-nav-icon">⌂</span>首页</a>
  <nav id="m-menu"><p class="m-muted">正在载入导航…</p></nav>

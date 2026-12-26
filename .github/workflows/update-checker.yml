@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
   schedule:
     # 每 6 小时检查一次。cron 用 UTC，`0 */6 * * *` = UTC 0/6/12/18 点。
-    # ⚠ schedule 只在默认分支（main）上的 workflow 文件生效。
+    # ⚠ schedule 只在默认分支（build-pt1570）上的 workflow 文件生效。
     - cron: 0 */6 * * *
 
 # 最小权限：本工作流只做「读上游 + 读缓存」，不写仓库、不发 dispatch、

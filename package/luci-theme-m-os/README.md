@@ -1,6 +1,6 @@
 # m-os
 
-m-os（**luci-theme-m-os**）是面向 RTL9617C / OpenWrt LuCI ucode 的通用主题，当前包版本为 **1.2.3-r18**（`PKG_VERSION:=1.2.3`，`PKG_RELEASE:=18`，2026-12-25）。主题只提供界面、只读状态展示与自身缓存；不修改系统网络、拨号或 SIM 配置。
+m-os（**luci-theme-m-os**）是面向 RTL9617C / OpenWrt LuCI ucode 的通用主题，当前包版本为 **1.2.3-r19**（`PKG_VERSION:=1.2.3`，`PKG_RELEASE:=19`，2026-12-26）。主题只提供界面、只读状态展示与自身缓存；不修改系统网络、拨号或 SIM 配置。
 
 ## 当前能力
 
@@ -9,6 +9,10 @@ m-os（**luci-theme-m-os**）是面向 RTL9617C / OpenWrt LuCI ucode 的通用�
 - 侧栏时钟 / 公历农历、天气卡片（Open-Meteo，30 分钟刷新，可手动刷新）。
 - 仅安装一个主题包；不启用 7Dollar 等其他主题。主题缺省选择 / 清理由 `98-prune-themes`、`99-m-os` 负责。
 - 随包静态资源只有顶层 `*.css`、`*.js`、`*.png`；不再映射缺失的 `products/*.png` 或 `media/*.mp4`。
+
+## 1.2.3-r19（2026-12-26）
+
+- 清理 r18 删除蜂窝网络后遗留的 CSS：移除仅服务已删卡片的 `.m-slot-modems`、`.m-cell-head` / `.m-cell-title` / `.m-cell-subtitle`、`.m-signal`、`.m-contract*`、`.m-cell-nbcpe` 选择器；保留通用 `.m-cell-age` 等样式。
 
 ## 1.2.3-r18（2026-12-25）
 

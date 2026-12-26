@@ -4,18 +4,18 @@
 # File name: diy-part2.sh
 # Description: RTL9617C OpenWrt DIY script part 2（在 .config 加载之后运行，cwd = openwrt 根目录）
 #
+#   0) 适配 openwrt-fttr Makefile 的 Rust 布局（旧 feed 布局 / main-tree 布局）
+#   0a) 仅保留 m-os 主题：去掉 luci-light 的 bootstrap 依赖并映射 m_os 显示名
+#   0d) 从仓库根 VERSION 读取版本号，注入 include/version.mk
 #   1) 时区 Asia/Shanghai (CST-8)
 #   2) 校验 files/www/iptv.m3u8 是否被带入（只校验，不生成）
 #
-# 本仓库原则：**除下面这两项，其余全部保持 ponwrt 上游默认**。
-#   - 不改默认 LAN 地址（上游 192.168.1.1）
-#   - 不改主机名（上游 OpenWrt）
-#   - 不改主题（ponwrt 用 ImmortalWrt 的 luci feeds，默认已是 argon）
-#   - 不加固件版本后缀（保持上游 DISTRIB_DESCRIPTION 原样）
-#
-# 想改其中任何一项时，在对应位置显式加回改写逻辑即可。
+# 默认 LAN 地址 (192.168.1.1) 和主机名保持上游值。
 
 set -euo pipefail
+
+REPO_ROOT="${GITHUB_WORKSPACE:-$(cd "$(dirname "$0")" && pwd)}"
+VERSION_FILE="$REPO_ROOT/VERSION"
 
 # ---------------------------------------------------------
 # 0. openwrt-fttr 编译适配（patch 所有副本）
@@ -141,11 +141,19 @@ echo "默认值定制：时区 (diy-part2.sh)"
 echo "=========================================="
 
 # ---------------------------------------------------------
-# 0d. 固件发布版本标识：此 fork 的 Kconfig 未启用 IMAGEOPT，CONFIG_VERSION_NUMBER
-#     会被 make defconfig 丢弃，因此直接在 include/version.mk 设默认值 r19-b27。
+# 0d. 固件发布版本标识：版本号只维护仓库根目录 VERSION 一处。
+#     此 fork 的 Kconfig 未启用 IMAGEOPT，CONFIG_VERSION_NUMBER 会被
+#     make defconfig 丢弃，因此这里按 VERSION 直接设置 include/version.mk。
 # ---------------------------------------------------------
 VMF="include/version.mk"
-FW_VERSION="r19-b27"
+if [ ! -s "$VERSION_FILE" ]; then
+  echo "::error::缺少版本文件 $VERSION_FILE"
+  exit 1
+fi
+FW_VERSION="$(tr -d '[:space:]' < "$VERSION_FILE")"
+case "$FW_VERSION" in
+  ''|*[!A-Za-z0-9._+-]*) echo "::error::$VERSION_FILE 版本号格式无效: '$FW_VERSION'"; exit 1 ;;
+esac
 if [ -f "$VMF" ]; then
   before=$(grep -c '^VERSION_NUMBER:=$(if $(VERSION_NUMBER),$(VERSION_NUMBER),SNAPSHOT)$' "$VMF" || true)
   if [ "$before" = "1" ]; then

@@ -557,7 +557,7 @@ return view.extend({
  },
  renderProduct:function(d){
   this.replace('product',{board:d.board,profile:d.profile,uptime:Math.floor((d.system.uptime||0)/60)},()=>{
-   const img=E('img',{class:'m-product-image m-product-apple',decoding:'async',width:128,height:112,src:L.media('brand.png')+'?v=20261225-r18',alt:'m-os'});
+   const img=E('img',{class:'m-product-image m-product-apple',decoding:'async',width:128,height:112,src:L.media('brand.png')+'?v=20261226-r19',alt:'m-os'});
    img.addEventListener('error',()=>img.replaceWith(node('div','m-generic-device','▤')),{once:true});
    return node('section','m-card m-product',[
     img,node('div','m-product-copy',[

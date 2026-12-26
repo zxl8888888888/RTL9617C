@@ -33,7 +33,8 @@ fi
 # ---------------------------------------------------------------
 # 1) 决定性的工具链参数
 #
-#    这四项决定编出来的是哪套工具链。取不到就立刻失败 ——
+#    GCC/binutils/libc/ARCH/CPU 决定编出来的是哪套工具链；TARGET_SUFFIX
+#    当前上游通常为空，按 default 处理。取不到必需项就立刻失败 ——
 #    绝不能让指纹静默退化成残缺串，否则会命中错误的缓存。
 # ---------------------------------------------------------------
 get_cfg() {
@@ -45,10 +46,15 @@ GCCV=$(get_cfg GCC_VERSION)
 BINV=$(get_cfg BINUTILS_VERSION)
 LIBC=$(get_cfg LIBC)
 SUFFIX=$(get_cfg TARGET_SUFFIX)
+ARCH=$(get_cfg ARCH)
+CPU=$(get_cfg CPU_TYPE)
 
-for pair in "GCC_VERSION=$GCCV" "BINUTILS_VERSION=$BINV" "LIBC=$LIBC"; do
+# TARGET_SUFFIX 在当前上游通常不存在（空串合法，用 default 占位）；
+# ARCH/CPU 决定 toolchain 目录名，必须参与指纹。
+SUFFIX=${SUFFIX:-default}
+for pair in "GCC_VERSION=$GCCV" "BINUTILS_VERSION=$BINV" "LIBC=$LIBC" "ARCH=$ARCH" "CPU_TYPE=$CPU"; do
 	if [ -z "${pair#*=}" ]; then
-		echo "::error::${pair%%=*} 为空（.config 可能没生成好，或用了不完整的配置）" >&2
+		echo "::error::${pair%%=*} 为空（.config 没生成好，或用了不完整的配置）" >&2
 		exit 1
 	fi
 done
@@ -84,13 +90,9 @@ fi
 #
 #    刻意不含：机型（TARGET_DEVICE）、包列表、主机名、时区
 #    理由：这些换掉不影响工具链，换机型应该继续复用同一份缓存。
-#    —— 实测 an7581 / an7583 两个官方 config defconfig 后的
-#       GCC/BINUTILS/LIBC/SUFFIX 完全一致。
+#    —— 同一 TARGET 的不同机型若 CPU_TYPE/SUFFIX 不同，会得出不同的指纹。
 # ---------------------------------------------------------------
-FPRINT="${GCCV}-${BINV}-${LIBC}-${BUILDER}-${TREE_HASH}"
-
-ARCH=$(get_cfg ARCH)
-CPU=$(get_cfg CPU_TYPE)
+FPRINT="${GCCV}-${BINV}-${LIBC}-${ARCH}-${CPU}-${SUFFIX}-${BUILDER}-${TREE_HASH}"
 
 echo "gcc=${GCCV} binutils=${BINV} libc=${LIBC} build_version=${BUILDER}"
 echo "toolchain 目录哈希=${TREE_HASH}"

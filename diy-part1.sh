@@ -220,18 +220,6 @@ clone() {  # clone <url> <dir> [branch]
 # ---------------------------------------------------------
 # FTTR feeds（设备：天邑 TYFZA1 / RTL9617C）
 #
-# 1) fengUi/PonWRT-TYFZA1-FTTR：只保留 tyfza1-fttr-olt（当前默认关闭，
-#    留着方便切换）。它与下面两个包都会装 luci-app-fttr.json，不能同时开；
-#    其余 4 个目录要么不是独立 OpenWrt 包，要么与新 feed 同名，全部清掉。
-# 2) LazuliKao/openwrt-fttr @ main：Rust 后端 + TYFZA1 FPGA 驱动
-# 配套 LuCI（crysister/luci-app-rtl9617c-fttr）已由 rtl9617c feed 的子模块
-# luci-app-fttr 提供。不要再单独 src-link 该仓库根目录：那里本身就是一个
-# package（根目录直接是 Makefile），不是 feed，会导致 feeds update 生成
-# .files-packageinfo.mk 失败（target pattern contains no '%'），进而被静默忽略。
-# ---------------------------------------------------------
-# ---------------------------------------------------------
-# FTTR feeds（设备：天邑 TYFZA1 / RTL9617C）
-#
 # LazuliKao/openwrt-fttr @ main：Rust 后端 + TYFZA1 FPGA 驱动，
 # 由下面的双目标兼容补丁适配 taurus；配套 LuCI
 # （crysister/luci-app-rtl9617c-fttr）已由 rtl9617c feed 的子模块

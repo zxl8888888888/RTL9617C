@@ -25,10 +25,10 @@
 本分支默认由**手动触发**运行（不随 push 自动构建，避免重复烧缓存/时长）：
 
 1. 打开仓库的 **Actions** 页面，左侧选 **RTL9617C OpenWrt Builder**
-2. 点 **Run workflow**，核对参数（默认分支 `main`）：
+2. 点 **Run workflow**，核对参数（仓库默认分支 `build-pt1570`）：
    - **source**：默认 `crysister/rtl9617c-immortalwrt`（也可选 `lyq1996/rtl9617c-openwrt` 或 `fork`）
-   - **source_repo**：可选的自定义源码仓库 URL；填了就覆盖 `source` 的仓库地址。`fork` 留空时默认仍是 `https://github.com/jsntit/rtl9617c-openwrt`
-   - **branch**：默认 `auto`，**按 `source` 自动切换**（`crysister` → `master`，`lyq1996`/`fork` → `refactor`），无需手动修改；需要编指定分支时才手填覆盖
+   - **source_repo**：可选的自定义源码仓库 URL；填了就覆盖 `source` 且自动按 `fork` 语义处理（`branch=auto` 取 `refactor`）。`fork` 留空时默认仍是 `https://github.com/jsntit/rtl9617c-openwrt`
+   - **branch**：默认 `auto`（`crysister` → `master`，`lyq1996`/`fork` → `refactor`；填了 `source_repo` 按 fork 取 `refactor`），若自定义仓库默认分支不是 `refactor`，需手填覆盖
    - **soc**：`rtl9617c`
    - **profile**：下拉选机型；选 `all` = 所选源码支持的全部机型一起编
    - **profile_custom**：一般留空；需要临时覆盖上面的选择时填写，当前仍需属于 workflow 的 `ALLOWED` 列表（上游新增机型要同步更新 workflow 选项与 `ALLOWED`）
@@ -39,7 +39,7 @@
 ### 想单独先把工具链编好
 
 1. Actions 页面左侧选 **Toolchain Builder**
-2. 点 **Run workflow**（在默认分支 `main` 上运行，缓存可被全仓库所有分支共享）：
+2. 点 **Run workflow**（在默认分支 `build-pt1570` 上运行，缓存可被全仓库所有分支共享）：
    - **source_repo / source / branch**：与固件构建保持一致（`source_repo` 留空即可；`branch` 保持 `auto` 即可按 `source` 自动匹配）
    - **soc**：`rtl9617c`
    - **force_rebuild**：`false`（默认）= 已有缓存则跳过；`true` = 强制重编
@@ -128,14 +128,14 @@
 | `.github/workflows/toolchain-builder.yml` | **工具链构建**（只编 `tools/` + 工具链并存缓存） |
 | `.github/workflows/update-checker.yml` | 两个上游提交定时巡检（每 6 小时检查，只发 Summary 提醒，不自动触发构建） |
 | `.github/actions/build-env/action.yml` | 宿主机编译环境准备（apt 依赖 + `clang`/`lld`/`llvm` + Rust `aarch64-unknown-linux-musl` + 时区 + `/workdir`） |
-| `.github/scripts/toolchain-fingerprint.sh` | **工具链指纹算法**，两个构建 workflow 共用 |
+| `.github/scripts/toolchain-fingerprint.sh` | **工具链指纹算法**，两个构建 workflow 共用（含 GCC/binutils/libc/ARCH/CPU/SUFFIX 等） |
+| `.github/scripts/repair-toolchain-timestamps.sh` | 恢复工具链缓存后的时间戳修正，两个构建 workflow 共用 |
 | `.github/required-packages.txt` | `defconfig` 后的必选包与禁装包（`!` 前缀）硬校验清单 |
 | `configs/rtl9617c.config` | RTL9617C 基准配置（公共套件 + 中文 LuCI + 附加插件组合） |
-| `configs/release.config` | 额外网络增强包（BBR / CAKE / flow offload / WireGuard / tproxy / UPnP 等），自动叠加 |
 | `diy-part1.sh` | 复制本地 m-os 包到 `package/`、克隆 OpenClash 到 `package/custom/`、追加 FTTR feeds；修正 `image/Makefile` 并按机型注入 FXS / FTTR 功能包 |
-| `diy-part2.sh` | 移除 bootstrap 依赖、映射 m-os 主题名、注入固件版本 `r19-b27` 与默认时区 `Asia/Shanghai`、校验 `files/www/iptv.m3u8` |
+| `VERSION` | 固件版本号唯一来源（当前 `r20`），workflow tag 与 `diy-part2.sh` 共同读取 |
+| `diy-part2.sh` | 移除 bootstrap 依赖、映射 m-os 主题名、读取 `VERSION` 注入 `include/version.mk`、设置默认时区 `Asia/Shanghai`、校验 `files/www/iptv.m3u8` |
 | `files/www/iptv.m3u8` | 自定义 IPTV 直播列表，打包至固件 `/www/iptv.m3u8` |
-| `.config` | 旧版兜底配置；workflow 的 `config_file=auto` 会优先使用 `configs/rtl9617c.config` |
 
 ---
 
@@ -147,7 +147,7 @@
 |---|---|
 | 时区 | 修改 `config_generate` 的 `set system.@system[-1].timezone/zonename` 为 **Asia/Shanghai (`CST-8`)** 并强制校验 |
 | IPTV 列表 | 校验并带入 `/www/iptv.m3u8` |
-| 固件版本号 | 由 `diy-part2.sh` 注入 `include/version.mk`，`DISTRIB_RELEASE='r19-b27'` |
+| 固件版本号 | 从仓库根 `VERSION` 读取，由 `diy-part2.sh` 注入 `include/version.mk`（`DISTRIB_RELEASE='r20'`，tag 也由该文件生成） |
 | 默认 LAN / 主机名 | 保持上游默认（`192.168.1.1` / `OpenWrt`） |
 | CPU 默认频率 | 遵循上游首启脚本默认锁定 **1000 MHz**（稳定性优先，可在 LuCI 中按需调整 OPP 档位） |
 

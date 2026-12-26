@@ -95,19 +95,19 @@ small,.m-muted{color:var(--m-muted)}.m-error{color:#d43535}
 .m-badge{font-size:.65rem;border-radius:6px;background:var(--m-soft);padding:3px 7px;color:var(--m-muted);display:inline-block;font-weight:550}
 .m-badge.good{background:color-mix(in srgb,var(--m-green) 10%,transparent);color:var(--m-green)}
 .m-badge.blue{background:var(--m-blue-soft);color:var(--m-blue)}.m-badge.warn{color:var(--m-orange);background:color-mix(in srgb,var(--m-orange) 10%,transparent)}
-.m-cell+ .m-cell{border-top:1px solid var(--m-line);padding-top:20px;margin-top:20px}
-.m-cell-head{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:15px}
-.m-cell-title{font-size:1.1rem;font-weight:650;letter-spacing:-.025em}.m-cell-title .m-badge{vertical-align:middle;margin-left:7px}
-.m-cell-subtitle{font-size:.7rem;color:var(--m-muted);margin-top:4px}
-.m-signal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;background:var(--m-soft);border-radius:12px;padding:14px}
-.m-signal label{display:block;font-size:.61rem;color:var(--m-muted);margin-bottom:5px;letter-spacing:.03em}.m-signal strong{font-size:1.15rem;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.035em}.m-signal small{font-size:.6rem;margin-left:3px}
+
+
+
+
+
+
 .m-kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 20px;margin:15px 0 0}
 .m-kv>div{min-width:0}.m-kv dt{font-size:.67rem;color:var(--m-muted);margin-bottom:3px}.m-kv dd{margin:0;font-size:.78rem;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .m-inline-details{font-size:.75rem;margin-top:13px}.m-inline-details summary{color:var(--m-blue);cursor:pointer;min-height:32px;display:flex;align-items:center;gap:6px}
 .m-inline-details summary:after{content:"⌄"}.m-inline-details[open] summary:after{transform:rotate(180deg)}
 .m-inline-details .m-kv{margin-top:6px}.m-cell-age{color:var(--m-muted);font-size:.63rem;margin-top:10px}
-.m-signal{background:var(--m-inset);box-shadow:inset 0 1px 0 var(--m-edge)}
-.m-cell>.m-kv{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+
+
 .m-port-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .m-port{padding:13px 9px;background:var(--m-soft);border:1px solid transparent;border-radius:12px;text-align:center;min-width:0}
 .m-port.up{border-color:color-mix(in srgb,var(--m-green) 22%,transparent)}
@@ -249,8 +249,8 @@ iframe{max-width:100%;border:0}#view{min-width:0}.spinning{padding:22px;color:va
 @media(min-width:1800px){.m-dashboard-grid{grid-template-columns:minmax(0,1.6fr) minmax(420px,1fr)}.m-product-image{height:245px}.m-product{min-height:365px}.m-chart{height:180px}}
 @media(max-width:1200px){.m-sidebar{width:202px;padding-inline:12px}.m-workspace{margin-left:202px}#maincontent{padding:20px}.m-toolbar{padding:0 20px}.m-dashboard-grid{grid-template-columns:minmax(0,1.25fr) minmax(280px,1fr);gap:15px}.m-card{padding:18px}.m-port-grid{grid-template-columns:repeat(2,1fr)}.m-product-image{height:185px}.m-kv{gap:10px}.cbi-value-title{flex-basis:160px}}
 @media(max-width:960px){.m-dashboard-grid{grid-template-columns:1fr}.m-display-column{grid-template-columns:1fr 1fr;align-items:stretch}.m-product{min-height:280px}.m-product-image{height:165px}.m-traffic{display:flex;flex-direction:column}.m-chart{flex:1;min-height:140px}.m-port-grid{grid-template-columns:repeat(4,1fr)}.m-bottom-grid{grid-template-columns:1fr}.m-resource{padding:0 13px}}
-@media(max-width:760px){.m-sidebar{width:260px;transform:translateX(-100%);visibility:hidden}.m-sidebar.open{transform:translateX(0);visibility:visible}.m-workspace{margin-left:0}.m-mobile-toggle{display:inline-grid}.m-toolbar{height:58px;padding:0 16px}.m-hostname{display:none}.m-scrim{position:fixed;inset:0;z-index:90;background:#0005;border:0;backdrop-filter:blur(3px)}#maincontent{padding:20px 14px}.m-page-heading{margin-bottom:20px}.m-page-heading h1{font-size:1.8rem}.m-page-heading p{font-size:.73rem}.m-live{font-size:.61rem}.m-display-column{grid-template-columns:1fr}.m-product{min-height:305px}.m-product-image{height:195px}.m-chart{min-height:155px}.m-card{border-radius:17px;padding:18px}.m-resource-strip{grid-template-columns:1fr 1fr;gap:23px 0}.m-resource:nth-child(2){border:0}.m-resource>strong{font-size:1.5rem}.m-signal{gap:6px;padding:12px}.m-signal strong{font-size:1.04rem}.m-signal small{font-size:.54rem}.m-kv{gap:12px}.m-footer{padding-inline:16px}.cbi-value{display:block}.cbi-value-title{display:block;padding:0 0 7px}.cbi-section{padding:16px}.cbi-section .table{display:block;overflow:auto}.cbi-page-actions{position:sticky;bottom:0;background:var(--m-toolbar);backdrop-filter:blur(20px);z-index:30;padding:12px}.m-traffic-values strong{font-size:1.7rem}.m-menu-link,.m-menu-group>summary,.m-home{min-height:44px}.m-icon-button{width:36px;height:36px}}
-@media(max-width:960px){.m-details-column,.m-display-column{display:contents}.m-slot-product{order:0}.m-slot-modems{order:1}.m-slot-traffic{order:2}.m-slot-ports{order:3}.m-slot-network{order:4}.m-slot-wifi{order:5}.m-slot-clients{order:6}.m-slot-version{order:7}.m-slot-services{order:8}}
+@media(max-width:760px){.m-sidebar{width:260px;transform:translateX(-100%);visibility:hidden}.m-sidebar.open{transform:translateX(0);visibility:visible}.m-workspace{margin-left:0}.m-mobile-toggle{display:inline-grid}.m-toolbar{height:58px;padding:0 16px}.m-hostname{display:none}.m-scrim{position:fixed;inset:0;z-index:90;background:#0005;border:0;backdrop-filter:blur(3px)}#maincontent{padding:20px 14px}.m-page-heading{margin-bottom:20px}.m-page-heading h1{font-size:1.8rem}.m-page-heading p{font-size:.73rem}.m-live{font-size:.61rem}.m-display-column{grid-template-columns:1fr}.m-product{min-height:305px}.m-product-image{height:195px}.m-chart{min-height:155px}.m-card{border-radius:17px;padding:18px}.m-resource-strip{grid-template-columns:1fr 1fr;gap:23px 0}.m-resource:nth-child(2){border:0}.m-resource>strong{font-size:1.5rem}.m-kv{gap:12px}.m-footer{padding-inline:16px}.cbi-value{display:block}.cbi-value-title{display:block;padding:0 0 7px}.cbi-section{padding:16px}.cbi-section .table{display:block;overflow:auto}.cbi-page-actions{position:sticky;bottom:0;background:var(--m-toolbar);backdrop-filter:blur(20px);z-index:30;padding:12px}.m-traffic-values strong{font-size:1.7rem}.m-menu-link,.m-menu-group>summary,.m-home{min-height:44px}.m-icon-button{width:36px;height:36px}}
+@media(max-width:960px){.m-details-column,.m-display-column{display:contents}.m-slot-product{order:0}.m-slot-traffic{order:2}.m-slot-ports{order:3}.m-slot-network{order:4}.m-slot-wifi{order:5}.m-slot-clients{order:6}.m-slot-version{order:7}.m-slot-services{order:8}}
 /* QModem / TurboACC / MT5700 keep the theme's text and material contrast. */
 .myos-new .copyright-section{background:var(--m-inset);color:var(--m-muted);border:1px solid var(--m-edge);border-radius:12px;padding:12px;overflow-wrap:anywhere}
 .myos-new #update_time_display{color:var(--m-muted)!important}
