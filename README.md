@@ -78,7 +78,7 @@
 - **10G-PON 原生协议栈**：`rtl9617c-pon-control`（C11 + Rust OMCI/OAM）+ `luci-app-rtl9617c-pon`（光功率 DDMI 遥测、LOID/SN 认证、CPU 调频、IPTV & 组播页）
 - **双核 800 MHz PE0/PE1 协处理器卸载**：`rtl9617c-pe-offload` + `luci-app-rtl9617c-pe`（FQ-CoDel / IPSec ESP / SRv6 / IPTV 组播硬件直发 / 闲时自动关钟省电）
 - **智能硬件流控与首包 DPI（v2）**：`luci-app-rtl9617c-qos-v2`（TLS/QUIC SNI 首包识别、8-VoQ 硬件队列、POL2 硬件限速与流量审计；与 v1 `luci-app-rtl9617c-qos` 互斥）
-- **硬件转发与网络基础**：L2/L3 FE 流表卸载（`kmod-nf-flow`、`kmod-nft-offload`、`kmod-nf-conntrack-bridge`、`kmod-nft-tproxy`）、`kmod-wireguard`、`kmod-tcp-bbr`、`kmod-sched-cake`
+- **硬件转发与网络基础**：L2/L3 FE 流表卸载（`kmod-nf-flow`、`kmod-nft-offload`、`kmod-nft-bridge`、`kmod-nft-tproxy`；由 `kmod-nft-offload` 打开 `CONFIG_NF_FLOW_TABLE_INET` / `CONFIG_NFT_FLOW_OFFLOAD`，内核 `CONFIG_NETFILTER_FAMILY_BRIDGE=y`）、`kmod-wireguard`、`kmod-tcp-bbr`、`kmod-sched-cake`
 - **状态页温度挂件**：`luci-app-rtl9617c-status-temp`（来自 `rtl9617c_toys` feed），在 LuCI「状态 → 总览」插入 SoC 温度行；若 `autocore` / `tempinfo` 已显示温度会自动去重，无需给 `feeds/luci` 打补丁。上游已弃用旧的 `apply-luci-patches.sh` 方案。
 
 ### 2. 附加插件组合
@@ -115,7 +115,7 @@
 ### 3. IPTV 与组播说明
 
 - **已自带**：内核 `rtl9617c-fe` 硬件组播转发、PE 协处理器 IPTV 组播直发、`luci-app-rtl9617c-pon` 内置「IPTV & 组播」页面（查看 OLT 组播通道、开关网桥 IGMP snooping / querier），以及随 `files/` 打入固件的 `/www/iptv.m3u8`（访问 `http://192.168.1.1/iptv.m3u8`）。
-- **IPTV v2 融合套件**：`luci-app-rtl9617c-iptv-v2`（上游 2026-12-10 新增）集成 PE 0-CPU M2U 多播保活 + `rtl9617c-iptv-msd`（FCC 快速换台 / RTSP 转 HTTP 单播）。默认的 `WITH_RTP2HTTPD` 可选依赖已显式关闭——`rtp2httpd` 只在 ImmortalWrt packages feed 存在，`lyq1996` 原生源码的官方 feed 没有，为保证两种源码都能编译，保持关闭。
+- **IPTV v2 融合套件**：`luci-app-rtl9617c-iptv-v2`（上游 2026-12-10 新增）集成 PE 0-CPU M2U 多播保活 + `rtl9617c-iptv-msd`（FCC 快速换台 / RTSP 转 HTTP 单播）+ `rtp2httpd`（FCC/RTSP HTTP 单播后端）。r19 起恢复默认 `WITH_RTP2HTTPD=y`：`rtp2httpd` 已由两棵源码树共用的 `crysister/rtl9617c-packages` feed（`net/rtp2httpd`）提供，不再依赖 ImmortalWrt 专属 packages feed；`WITH_UDPXY` 显式关闭。
 - **未默认预装**：不包含 `udpxy` / `luci-app-udpxy` 和 `igmpproxy`；如有需要可在 `configs/rtl9617c.config` 中追加对应包（官方 OpenWrt feeds 均有提供）。
 
 ---
@@ -133,7 +133,7 @@
 | `configs/rtl9617c.config` | RTL9617C 基准配置（公共套件 + 中文 LuCI + 附加插件组合） |
 | `configs/release.config` | 额外网络增强包（BBR / CAKE / flow offload / WireGuard / tproxy / UPnP 等），自动叠加 |
 | `diy-part1.sh` | 复制本地 m-os 包到 `package/`、克隆 OpenClash 到 `package/custom/`、追加 FTTR feeds；修正 `image/Makefile` 并按机型注入 FXS / FTTR 功能包 |
-| `diy-part2.sh` | 移除 bootstrap 依赖、映射 m-os 主题名、注入固件版本 `r17` 与默认时区 `Asia/Shanghai`、校验 `files/www/iptv.m3u8` |
+| `diy-part2.sh` | 移除 bootstrap 依赖、映射 m-os 主题名、注入固件版本 `r19-b27` 与默认时区 `Asia/Shanghai`、校验 `files/www/iptv.m3u8` |
 | `files/www/iptv.m3u8` | 自定义 IPTV 直播列表，打包至固件 `/www/iptv.m3u8` |
 | `.config` | 旧版兜底配置；workflow 的 `config_file=auto` 会优先使用 `configs/rtl9617c.config` |
 
@@ -147,7 +147,7 @@
 |---|---|
 | 时区 | 修改 `config_generate` 的 `set system.@system[-1].timezone/zonename` 为 **Asia/Shanghai (`CST-8`)** 并强制校验 |
 | IPTV 列表 | 校验并带入 `/www/iptv.m3u8` |
-| 固件版本号 | 由 `diy-part2.sh` 注入 `include/version.mk`，`DISTRIB_RELEASE='r17'` |
+| 固件版本号 | 由 `diy-part2.sh` 注入 `include/version.mk`，`DISTRIB_RELEASE='r19-b27'` |
 | 默认 LAN / 主机名 | 保持上游默认（`192.168.1.1` / `OpenWrt`） |
 | CPU 默认频率 | 遵循上游首启脚本默认锁定 **1000 MHz**（稳定性优先，可在 LuCI 中按需调整 OPP 档位） |
 

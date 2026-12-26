@@ -142,10 +142,10 @@ echo "=========================================="
 
 # ---------------------------------------------------------
 # 0d. 固件发布版本标识：此 fork 的 Kconfig 未启用 IMAGEOPT，CONFIG_VERSION_NUMBER
-#     会被 make defconfig 丢弃，因此直接在 include/version.mk 设默认值 r17。
+#     会被 make defconfig 丢弃，因此直接在 include/version.mk 设默认值 r19-b27。
 # ---------------------------------------------------------
 VMF="include/version.mk"
-FW_VERSION="r17"
+FW_VERSION="r19-b27"
 if [ -f "$VMF" ]; then
   before=$(grep -c '^VERSION_NUMBER:=$(if $(VERSION_NUMBER),$(VERSION_NUMBER),SNAPSHOT)$' "$VMF" || true)
   if [ "$before" = "1" ]; then

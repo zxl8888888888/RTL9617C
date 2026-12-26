@@ -174,18 +174,7 @@ jobs:
           echo "::error::profile '${PROFILE}' 不属于 ${SOC}，可选：$ALLOWED"
           exit 1
         fi
-        # 旧版只有 crysister/immortalwrt 定义了 4GE / ASIC 三个 TYFZA1 变体，
-        # 曾在此拦截 lyq1996/openwrt 上的误选。2026-12-06 起 lyq1996/refactor
-        # 已补齐这三个机型（与 crysister 机型表对齐），该限制已取消。
-        # 保留空列表占位：若将来某机型再次只被单个源码支持，填回即可复用这段检查。
         # fork 由用户自己保证设备表，始终不做限制。
-        IMMORTAL_ONLY=""
-        for d in $IMMORTAL_ONLY; do
-          if [ "$d" = "${PROFILE}" ] && [ "${SOURCE}" != "crysister/rtl9617c-immortalwrt" ] && [ "${SOURCE}" != "fork" ]; then
-            echo "::error::机型 ${PROFILE} 当前源码 ${SOURCE} 无此设备定义。请切换 source 或改用其他机型"
-            exit 1
-          fi
-        done
 
     - name: 编译环境准备
       # 与 Toolchain Builder 共用同一个 composite action，避免 apt 依赖列表两处各写一份
@@ -875,7 +864,7 @@ jobs:
       id: tag
       if: steps.compile.outputs.status == 'success' && env.UPLOAD_RELEASE == 'true' && !cancelled()
       run: |
-        echo "release_tag=rtl9617c-$(date +"%Y.%m.%d-%H%M%S")" >> "$GITHUB_OUTPUT"
+        echo "release_tag=r19-b27" >> "$GITHUB_OUTPUT"
         {
           echo "RTL9617C OpenWrt ${SOC} / ${PROFILE}"
           echo ""
