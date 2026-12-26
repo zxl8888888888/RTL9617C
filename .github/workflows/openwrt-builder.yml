@@ -254,7 +254,11 @@ jobs:
         cp "$CFG" openwrt/.config
         echo "✅ 已加载配置: $CFG"
 
-        [ -e files ] && mv files openwrt/files
+        if [ -d files ]; then
+          mkdir -p openwrt/files
+          cp -a files/. openwrt/files/
+          echo "✅ 已把仓库 files/ 合并进 openwrt/files/"
+        fi
         chmod +x "$DIY_P2_SH"
         cd openwrt
         "$GITHUB_WORKSPACE/$DIY_P2_SH"
