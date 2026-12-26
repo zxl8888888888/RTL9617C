@@ -96,7 +96,7 @@ if FTTR_VAR not in s:
     replacement = (
         "RTL9617C_FXS_PACKAGES := \\\n"
         "\taudio-support kmod-sound-core kmod-rtl9617c-fxs rtl9617c-fxs-tools \\\n"
-        "\trtl9617c-fxs-h248 luci-app-rtl9617c-fxs luci-i18n-rtl9617c-fxs-zh-cn\n"
+        "\trtl9617c-fxs-h248 rtl9617c-fxs-sip luci-app-rtl9617c-fxs luci-i18n-rtl9617c-fxs-zh-cn\n"
         "\n"
         "RTL9617C_TYFZA1_FTTR_PACKAGES := \\\n"
         "\topenwrt-fttr luci-app-fttr kmod-tyfza1-cane-fpga\n"
@@ -166,6 +166,10 @@ CAPS = {
         set(FTTR_DEVICES),
     ),
 }
+
+if "rtl9617c-fxs-sip" not in s:
+    print("::error::RTL9617C_FXS_PACKAGES 缺少 rtl9617c-fxs-sip")
+    sys.exit(1)
 
 blocks = {}
 for m in re.finditer(r"(?ms)^define Device/([A-Za-z0-9_]+)\n(.*?)^endef", s):

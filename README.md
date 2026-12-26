@@ -18,6 +18,15 @@
 
 ---
 
+## r20a 变更（2026-12-26）
+
+- **带电话口的 7 个机型补齐 SIP 语音守护进程 `rtl9617c-fxs-sip`（fxs-sipd）**：PT1500-H10 / PT1570-H10-CU / PT1570-H10-CT / TYFZA1（2.5G·4GE·2.5G-ASIC·4GE-ASIC），在原有 FXS + H.248 包之外加入 rtl9617c-fxs-sip（带 LuCI SIP 配置页）
+- 给 fxs-sipd 源码打两个补丁（`patches/rtl9617c-fxs-sip-early-update-ringback.patch`，diy-part2.sh 在 feeds 更新后自动应用）：
+  - **early-update**：外呼 CALLING 早期对话收到 UPDATE 时回 200（以前回 481 → 网络回 480，一接通就挂断）
+  - **ringback**：183 带 SDP 但 RTP 没来（rtp_rx 1.5s 不增长）→ 回退播放本地 450Hz 回铃音
+- 新增 `/etc/hotplug.d/iface/89-voip-routes`：voip 接口 up 时按 DHCP 网关加 `192.168.200.1/32` 与 `119.146.103.0/24` 路由
+- 版本号 `r20a`
+
 ## 快速开始
 
 ### 平时编固件

@@ -1,0 +1,61 @@
+diff --git a/rtl9617c-fxs-sip/src/fxs-sipd.c b/rtl9617c-fxs-sip/src/fxs-sipd.c
+index c4b7981..97f69bc 100644
+--- a/rtl9617c-fxs-sip/src/fxs-sipd.c
++++ b/rtl9617c-fxs-sip/src/fxs-sipd.c
+@@ -376,8 +376,34 @@ static void sync_line(void)
+ 	static bool offhook, progress;
+ 	static struct sdp_media current;
+ 	static bool streaming;
++	/* Early media (183 with SDP) is only useful if RTP really arrives.
++	 * Some IMS networks send a 183 SDP but no RTP at all; then the local
++	 * ringback tone would be suppressed and the caller hears silence.
++	 * If no RTP has arrived 1.5 s after early media begun (or the last
++	 * RTP), fall back to the local ringback tone. */
++	static int64_t early_since;
++	static uint64_t early_rx;
++	static bool early_fallback;
+ 	const struct sdp_media *m = &phone.call.media;
+-	bool early = phone.state == CALLING && phone.call.early && !phone.call.cancelling;
++	bool calling_early = phone.state == CALLING && phone.call.early && !phone.call.cancelling;
++	uint64_t rx_now;
++	pthread_mutex_lock(&line.audio_lock);
++	rx_now = line.rtp_rx;
++	pthread_mutex_unlock(&line.audio_lock);
++	if (!calling_early) {
++		early_since = 0;
++		early_fallback = false;
++	} else if (!early_since) {
++		early_since = phone.now;
++		early_rx = rx_now;
++	} else if (rx_now != early_rx) {
++		early_rx = rx_now;
++		early_since = phone.now;
++		early_fallback = false;
++	} else if (!early_fallback && phone.now - early_since >= 1500) {
++		early_fallback = true;
++	}
++	bool early = calling_early && !early_fallback;
+ 	bool ringback = phone.state == CALLING && phone.call.ringback && !early && !phone.call.cancelling;
+ 	bool active = (phone.state == ACTIVE && (m->send || m->receive)) || (early && m->receive);
+ 	if (state == phone.state && offhook == phone.offhook && progress == ringback &&
+diff --git a/rtl9617c-fxs-sip/src/ua.c b/rtl9617c-fxs-sip/src/ua.c
+index 1877a0e..c80f9d8 100644
+--- a/rtl9617c-fxs-sip/src/ua.c
++++ b/rtl9617c-fxs-sip/src/ua.c
+@@ -547,8 +547,14 @@ static void refresh_call(struct ua *u, const struct message *m)
+ {
+ 	struct dialog *d = &u->call;
+ 	bool reinvite = !strcmp(m->method, "INVITE");
+-	if (u->state != ACTIVE || strcmp(m->id, d->id) ||
+-	    strcmp(m->to_tag, d->local_tag) || strcmp(m->from_tag, d->remote_tag)) {
++	/* An IMS may send an in-dialog UPDATE during the outgoing early
++	 * dialog (after a reliable 18x with SDP) to modify the media when
++	 * the call is answered.  Accept it before state becomes ACTIVE. */
++	bool early_update = !reinvite && u->state == CALLING && d->early &&
++		!strcmp(m->from_tag, d->early_tag);
++	if ((u->state != ACTIVE && !early_update) || strcmp(m->id, d->id) ||
++	    strcmp(m->to_tag, d->local_tag) ||
++	    strcmp(m->from_tag, early_update ? d->early_tag : d->remote_tag)) {
+ 		reply(u, m, 481, "Call/Transaction Does Not Exist", NULL, "");
+ 		return;
+ 	}

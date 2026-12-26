@@ -1,0 +1,11 @@
+#!/bin/sh
+# Dynamic voice routes for VLAN46 voip interface (gateway changes with DHCP).
+[ "$INTERFACE" = "voip" ] || exit 0
+case "$ACTION" in ifup|ifupdate) ;; *) exit 0 ;; esac
+dev="$DEVICE"; [ -n "$dev" ] || dev="pon0.46"
+gw="$(ubus call network.interface.voip status 2>/dev/null | jsonfilter -e "@.data.dhcpserver" 2>/dev/null)"
+[ -n "$gw" ] || gw="$(ubus call network.interface.voip status 2>/dev/null | jsonfilter -e "@.inactive.route[0].nexthop" 2>/dev/null)"
+[ -n "$gw" ] || exit 0
+ip route replace 192.168.200.1/32 via "$gw" dev "$dev"
+ip route replace 119.146.103.0/24 via "$gw" dev "$dev"
+logger -t voip-routes "gw=$gw dev=$dev added"

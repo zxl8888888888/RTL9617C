@@ -212,6 +212,30 @@ else
   echo "::warning::files/www/iptv.m3u8 不存在，固件将不含 IPTV 列表"
 fi
 
+# ---------------------------------------------------------
+# 3. r20a：rtl9617c-fxs-sip 源码补丁（early-update + 回铃音 fallback）
+#    - early-update: 外呼 CALLING 早期对话里收到 UPDATE 回 200（以前回 481 -> 480 挂断）
+#    - ringback: 183 带 SDP 但 RTP 没到（1.5s rtp_rx 不涨）-> 回退本地 RINGBACK 音
+#    feed 的 rtl9617c-fxs 是 git submodule，feeds update 后才存在，故放在这里。
+# ---------------------------------------------------------
+FXS_SIP_ROOT=""
+for _d in feeds/rtl9617c/rtl9617c-fxs feeds/rtl9617c-fxs; do
+  if [ -d "$_d/rtl9617c-fxs-sip/src" ]; then FXS_SIP_ROOT="$_d"; break; fi
+done
+if [ -z "$FXS_SIP_ROOT" ]; then
+  echo "::error::未找到 feeds rtl9617c-fxs-sip 源码（feeds 更新失败？）"; exit 1
+fi
+if grep -q 'early_update' "$FXS_SIP_ROOT/rtl9617c-fxs-sip/src/ua.c" && \
+   grep -q 'early_fallback' "$FXS_SIP_ROOT/rtl9617c-fxs-sip/src/fxs-sipd.c"; then
+  echo "✅ rtl9617c-fxs-sip 补丁已在"
+else
+  if ! patch -d "$FXS_SIP_ROOT" -p1 --forward --batch \
+      < "$REPO_ROOT/patches/rtl9617c-fxs-sip-early-update-ringback.patch"; then
+    echo "::error::rtl9617c-fxs-sip 补丁应用失败（feed 源码可能已变）"; exit 1
+  fi
+  echo "✅ 已给 rtl9617c-fxs-sip 打补丁（early-update + ringback fallback）"
+fi
+
 echo "=========================================="
 echo "diy-part2.sh 完成"
 echo "=========================================="
