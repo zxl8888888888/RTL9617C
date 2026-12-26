@@ -83,7 +83,7 @@ fi
 #
 #    刻意不含：机型（TARGET_DEVICE）、包列表、主机名、时区
 #    理由：这些换掉不影响工具链，换机型应该继续复用同一份缓存。
-#    —— 实测 an7581 / an7583 两个官方 config defconfig 后的
+#    —— 实测 rtl9617c/generic 各机型 defconfig 后的
 #       GCC/BINUTILS/LIBC/SUFFIX 完全一致。
 # ---------------------------------------------------------------
 FPRINT="${GCCV}-${BINV}-${LIBC}-${BUILDER}-${TREE_HASH}"

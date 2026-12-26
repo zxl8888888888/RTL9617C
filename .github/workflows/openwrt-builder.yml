@@ -10,9 +10,6 @@
 name: RTL9617C OpenWrt Builder
 
 on:
-  push:
-    branches:
-      - '**'
   repository_dispatch:
   workflow_dispatch:
     inputs:
@@ -46,6 +43,7 @@ on:
           - youhua_pt1500_h10_2p5g
           - youhua_pt1500_h01_2p5g
           - youhua_pt1570_h10_cu_2p5g
+          - youhua_pt1570_h10_ct_2p5g
           - tianyi_tyfza1_2p5g
           - tianyi_tyfca1_2p5g
           - youhua_pt1570_r10_4ge
@@ -156,7 +154,7 @@ jobs:
         echo "=========================================="
         # 机型必须属于所选 SoC，否则后面 defconfig 会静默剔除 TARGET_DEVICE
         case "${SOC}" in
-          rtl9617c) ALLOWED="youhua_pt1500_h10_2p5g youhua_pt1500_h01_2p5g youhua_pt1570_h10_cu_2p5g tianyi_tyfza1_2p5g tianyi_tyfca1_2p5g youhua_pt1570_r10_4ge tianyi_tyfza1_4ge tianyi_tyfza1_2p5g_asic tianyi_tyfza1_4ge_asic all" ;;
+          rtl9617c) ALLOWED="youhua_pt1500_h10_2p5g youhua_pt1500_h01_2p5g youhua_pt1570_h10_cu_2p5g youhua_pt1570_h10_ct_2p5g tianyi_tyfza1_2p5g tianyi_tyfca1_2p5g youhua_pt1570_r10_4ge tianyi_tyfza1_4ge tianyi_tyfza1_2p5g_asic tianyi_tyfza1_4ge_asic all" ;;
           *) echo "::error::未知 SoC: ${SOC}（只支持 rtl9617c）"; exit 1 ;;
         esac
         ok=0
@@ -165,18 +163,7 @@ jobs:
           echo "::error::profile '${PROFILE}' 不属于 ${SOC}，可选：$ALLOWED"
           exit 1
         fi
-        # 旧版只有 crysister/immortalwrt 定义了 4GE / ASIC 三个 TYFZA1 变体，
-        # 曾在此拦截 lyq1996/openwrt 上的误选。2026-12-06 起 lyq1996/refactor
-        # 已补齐这三个机型（与 crysister 机型表对齐），该限制已取消。
-        # 保留空列表占位：若将来某机型再次只被单个源码支持，填回即可复用这段检查。
         # fork 由用户自己保证设备表，始终不做限制。
-        IMMORTAL_ONLY=""
-        for d in $IMMORTAL_ONLY; do
-          if [ "$d" = "${PROFILE}" ] && [ "${SOURCE}" != "crysister/rtl9617c-immortalwrt" ] && [ "${SOURCE}" != "fork" ]; then
-            echo "::error::机型 ${PROFILE} 当前源码 ${SOURCE} 无此设备定义。请切换 source 或改用其他机型"
-            exit 1
-          fi
-        done
 
     - name: 编译环境准备
       # 与 Toolchain Builder 共用同一个 composite action，避免 apt 依赖列表两处各写一份
@@ -208,10 +195,6 @@ jobs:
         # crysister/rtl9617c-packages 以 git submodule 聚合 10 个子仓库，确保递归拉齐
         if [ -f feeds/rtl9617c/.gitmodules ]; then
           (cd feeds/rtl9617c && git submodule update --init --recursive)
-        fi
-        # 可选：应用 LuCI 首页温度与硬件熵源补丁（幂等，失败不中断）
-        if [ -x feeds/rtl9617c/apply-luci-patches.sh ]; then
-          ./feeds/rtl9617c/apply-luci-patches.sh || true
         fi
 
     - name: Install feeds
@@ -270,75 +253,32 @@ jobs:
     - name: 强制目标平台与机型
       run: |
         cd openwrt
-        # ponwrt 自带的 configs/an7581.config 是「多机型一起编」的，这里按输入的
-        # profile 收敛成单机型。
-        #
-        # ============================================================
-        # ⚠⚠ 这里有两套长得几乎一样、语义完全不同的 DEVICE 符号。搞混就是白调半天。
-        #
-        #   出自 scripts/target-metadata.pl（生成 tmp/.config-target.in）：
-        #
-        #   (A) choice "Target Profile" 的成员 —— 单选
-        #         config TARGET_<conf>_<profile_id>
-        #       → CONFIG_TARGET_airoha_an7581_DEVICE_fiberhome_hg5382a
-        #
-        #       ⚠ 关键：choice "Target Profile" 里**还包含 TARGET_MULTI_PROFILE 自己**
-        #         （target-metadata.pl 里 `config TARGET_MULTI_PROFILE` 就写在 choice 内），
-        #         所以 (A) 与本步骤要用的 MULTI_PROFILE=y 是**互斥**的：
-        #           · MULTI_PROFILE=y  → 所有 TARGET_<conf>_<profile> 全变 not set
-        #           · 任一机型 =y      → MULTI_PROFILE 自动变 n
-        #         两者同时写 → kconfig 打
-        #           warning: override: TARGET_MULTI_PROFILE changes choice state
-        #         并把其中一行抹掉。2026-11-09 run 42630582605 就死在这里：
-        #         写了 MULTI_PROFILE=y 又写机型 =y → 机型行被抹 → 校验误报「机型没生效」。
-        #
-        #   (B) "Target Devices" 菜单里的选项 —— 多选，depends on TARGET_MULTI_PROFILE
-        #         menuconfig TARGET_DEVICE_<conf>_<profile_id>
-        #       → CONFIG_TARGET_DEVICE_airoha_an7581_DEVICE_fiberhome_hg5382a
-        #
-        #   所以单机型走 (B)：MULTI_PROFILE=y + 只勾这一台。
-        #   此时 (A) 必然是 not set —— **不要写它，也不要校验它**。
-        # ============================================================
-        #
-        # 另外 `CONFIG_TARGET_airoha=y` 这条**必须**一起删掉再统一追加：
-        #   它也是 choice 成员，原来 sed 的正则 `^CONFIG_TARGET_airoha_` 末尾是下划线，
-        #   漏掉不带下划线的 `CONFIG_TARGET_airoha=y`，导致同符号出现两次、
-        #   引发 `warning: override: TARGET_airoha changes choice state`。
-        #   → 字符类用 [=_] 才能两种形式都命中。
-        #
-        # 只动这几组符号，别用 /^CONFIG_TARGET_/ 一刀切：
-        # 那会连 TARGET_DEVICE_PACKAGES_* / TARGET_OPTIMIZATION / TARGET_PREINIT_*
-        # 之类一起删掉，defconfig 重算后可能丢配置。
-        #
-        # ============================================================
-        # ★ 单机型也必须走 (B) + PER_DEVICE_ROOTFS=y（对齐 Actions-OpenWrt-AN758X）
-        #
-        #   原来单机型把这三个都设成 n，后果是 include/image.mk 里这段整段不生效：
-        #
-        #     ifdef TARGET_PER_DEVICE_ROOTFS
-        #       $(eval $(call merge_packages,_PACKAGES,$$(DEVICE_PACKAGES) \
-        #              $$(call DEVICE_EXTRA_PACKAGES,$(1))))
-        #     endif
-        #
-        #   → image/an7581.mk、an7583.mk 里每台设备的 DEVICE_PACKAGES（光口 BOSA、
-        #     2.5G PHY、WiFi、USB、SFP、风扇、10G PHY 固件…）一个都不进固件，
-        #     而且 defconfig **不报错、不告警**。表现就是「config 里看着都开了，
-        #     刷进去却没有驱动」，只能靠手工把它们逐个改写成 =y 硬补。
-        #
-        #   现在：MULTI_PROFILE=y + PER_DEVICE_ROOTFS=y，只用
-        #   CONFIG_TARGET_DEVICE_<conf>_DEVICE_<profile>=y 勾中这一台，
-        #   并把 TARGET_DEVICE_PACKAGES_<conf>_DEVICE_<profile> 清空，
-        #   让 image/*.mk 的清单原样生效。20 台设备各自拿自己的包，不再互相牵扯。
-        # ============================================================
-        sed -i -E "/^CONFIG_TARGET_rtl9617c[=_]|^# CONFIG_TARGET_rtl9617c[ =_]/d" .config
+        # 上游 2026-12-22（commit d9d9316）已将 target/linux/rtl9617c 改名为
+        # target/linux/taurus（BOARD:=taurus），kconfig 符号随之变为
+        # CONFIG_TARGET_taurus / CONFIG_TARGET_DEVICE_taurus_generic_DEVICE_*。
+        # 按源码树实际目录探测目标名，同时兼容新旧上游。
+        if [ -d target/linux/taurus ]; then
+          TGT=taurus
+        elif [ -d target/linux/rtl9617c ]; then
+          TGT=rtl9617c
+        else
+          echo "::error::源码树里既没有 target/linux/taurus 也没有 target/linux/rtl9617c"
+          exit 1
+        fi
+        echo "目标目录: target/linux/${TGT}"
+        # 单机型也走 MULTI_PROFILE=y + PER_DEVICE_ROOTFS=y +
+        # CONFIG_TARGET_DEVICE_<conf>_generic_DEVICE_<profile>=y，
+        # 否则 include/image.mk 不会合并 image/Makefile 的 DEVICE_PACKAGES
+        # （WiFi / FXS / FTTR / WFO 等硬件加速驱动会被静默丢弃）。
+        sed -i -E "/^CONFIG_TARGET_(taurus|rtl9617c)[=_]|^# CONFIG_TARGET_(taurus|rtl9617c)[ =_]/d" .config
         sed -i -E "/^CONFIG_TARGET_DEVICE_|^# CONFIG_TARGET_DEVICE_/d" .config
         sed -i -E "/^CONFIG_TARGET_ALL_PROFILES|^# CONFIG_TARGET_ALL_PROFILES/d" .config
         sed -i -E "/^CONFIG_TARGET_MULTI_PROFILE|^# CONFIG_TARGET_MULTI_PROFILE/d" .config
         sed -i -E "/^CONFIG_TARGET_PER_DEVICE_ROOTFS|^# CONFIG_TARGET_PER_DEVICE_ROOTFS/d" .config
 
         {
-          echo "CONFIG_TARGET_rtl9617c=y"
-          echo "CONFIG_TARGET_rtl9617c_generic=y"
+          echo "CONFIG_TARGET_${TGT}=y"
+          echo "CONFIG_TARGET_${TGT}_generic=y"
           if [ "${PROFILE}" = "all" ]; then
             echo "CONFIG_TARGET_ALL_PROFILES=y"
             echo "CONFIG_TARGET_MULTI_PROFILE=y"
@@ -347,19 +287,16 @@ jobs:
             echo "CONFIG_TARGET_ALL_PROFILES=n"
             echo "CONFIG_TARGET_MULTI_PROFILE=y"
             echo "CONFIG_TARGET_PER_DEVICE_ROOTFS=y"
-            # (B) 里只勾这一台
-            echo "CONFIG_TARGET_DEVICE_rtl9617c_generic_DEVICE_${PROFILE}=y"
-            # 清空 per-device 的包覆盖，让 image/Makefile 的 DEVICE_PACKAGES 原样生效
-            echo "CONFIG_TARGET_DEVICE_PACKAGES_rtl9617c_generic_DEVICE_${PROFILE}=\"\""
+            echo "CONFIG_TARGET_DEVICE_${TGT}_generic_DEVICE_${PROFILE}=y"
+            echo "CONFIG_TARGET_DEVICE_PACKAGES_${TGT}_generic_DEVICE_${PROFILE}=\"\""
           fi
         } >> .config
 
         # 写前自检：这些符号在 .config 里必须各有且只有 1 处。
-        # 重复会让 kconfig 按「最后一个生效」，含义完全不可控。
         echo "--- 追加后符号唯一性检查 ---"
         for sym in \
-          "CONFIG_TARGET_rtl9617c" \
-          "CONFIG_TARGET_rtl9617c_generic"
+          "CONFIG_TARGET_${TGT}" \
+          "CONFIG_TARGET_${TGT}_generic"
         do
           n=$(grep -cE "^${sym}=" .config || true)
           echo "  ${sym} = ${n} 处"
@@ -389,7 +326,7 @@ jobs:
         if grep -q "changes choice state" "${DC_LOG}"; then
           echo "::error::defconfig 出现 choice state 冲突（同一 choice 写了多个成员）"
           grep -n -B2 "changes choice state" "${DC_LOG}" | sed 's/^/::error::  /'
-          echo "::error::常见原因：同时写了 CONFIG_TARGET_MULTI_PROFILE=y 和 CONFIG_TARGET_rtl9617c_generic_DEVICE_<profile>=y"
+          echo "::error::常见原因：同时写了 CONFIG_TARGET_MULTI_PROFILE=y 和 CONFIG_TARGET_DEVICE_${TGT}_generic_DEVICE_<profile>=y"
           exit 1
         fi
 
@@ -406,17 +343,17 @@ jobs:
           fi
 
           # 单机型在 MULTI_PROFILE=y 下由 (B) 决定编哪台。
-          if ! grep -q "^CONFIG_TARGET_DEVICE_rtl9617c_generic_DEVICE_${PROFILE}=y" .config; then
-            echo "::error::设备没被选中: CONFIG_TARGET_DEVICE_rtl9617c_generic_DEVICE_${PROFILE}=y"
+          if ! grep -q "^CONFIG_TARGET_DEVICE_${TGT}_generic_DEVICE_${PROFILE}=y" .config; then
+            echo "::error::设备没被选中: CONFIG_TARGET_DEVICE_${TGT}_generic_DEVICE_${PROFILE}=y"
             echo "::error::实际勾中的设备:"
-            grep -oE "^CONFIG_TARGET_DEVICE_rtl9617c_[A-Za-z0-9]+_DEVICE_[A-Za-z0-9_.-]+=y" .config \
+            grep -oE "^CONFIG_TARGET_DEVICE_${TGT}_[A-Za-z0-9]+_DEVICE_[A-Za-z0-9_.-]+=y" .config \
               | sed 's/^/::error::  /' || true
-            echo "::error::上面没有输出时，多半是 PROFILE 名与 target/linux/rtl9617c/image/Makefile 里 define Device/<name> 不一致"
+            echo "::error::上面没有输出时，多半是 PROFILE 名与 target/linux/${TGT}/image/Makefile 里 define Device/<name> 不一致"
             exit 1
           fi
 
           # 反向校验：只允许这一台。多勾了会一起编，白烧 runner。
-          EXTRA=$(grep -oE "^CONFIG_TARGET_DEVICE_rtl9617c_generic_DEVICE_[A-Za-z0-9_.-]+=y" .config \
+          EXTRA=$(grep -oE "^CONFIG_TARGET_DEVICE_${TGT}_generic_DEVICE_[A-Za-z0-9_.-]+=y" .config \
             | sed 's/.*_DEVICE_//; s/=y$//' | grep -vx "${PROFILE}" || true)
           if [ -n "${EXTRA}" ]; then
             echo "::error::除 ${PROFILE} 外还勾中了: ${EXTRA}（会被一起编进固件）"
@@ -442,16 +379,9 @@ jobs:
     # =========================================================
     # 校验关键包
     #
-    # 清单**按分支维护**，在 .github/required-packages.txt：
+    # 清单在 .github/required-packages.txt：
     #   每行一个包名；`!name` 表示必须**不**启用；# 开头为注释。
-    #
-    # 为什么不在 workflow 里硬编码：本文件三分支共用，但插件组合不同
-    #   main          → 只有 luci-app-airoha-npu
-    #   for-zhangbin  → frpc / zerotier
-    #   for-maym      → tailscale(whzhni1) / curl
-    # 硬编码只能对某一个分支成立。2026-11-09 的 run 42582299806 就是惨案：
-    # for-zhangbin 被要求提供它根本没有的 luci-app-tailscale / curl / libcurl，
-    # 6 分钟就死在 defconfig 之后。
+    # defconfig 对依赖不满足的包会静默剔除，这一步用于提前拦截。
     # =========================================================
     - name: 校验关键包
       run: |
@@ -509,9 +439,8 @@ jobs:
     # 工具链缓存
     #
     # OpenWrt 的工具链只取决于「GCC 版本 + libc + binutils + toolchain/ 目录内容」，
-    # 与机型（TARGET_DEVICE）无关：an7581 和 an7583 用的是同一套
-    # aarch64_cortex-a53 / musl / gcc-14.4.0 工具链。实测两个 config 的
-    # CONFIG_GCC_VERSION / BINUTILS_VERSION / LIBC / TARGET_SUFFIX 完全一致。
+    # 与机型（TARGET_DEVICE）无关：rtl9617c/generic 各机型共用同一套
+    # aarch64_cortex-a53 / musl 工具链（指纹由 .github/scripts/toolchain-fingerprint.sh 计算）。
     #
     # 所以 key 用「工具链指纹」而不是 run_id：
     #   指纹不变 → 直接命中缓存 → 跳过工具链和 tools 的编译（省 20~40 分钟）

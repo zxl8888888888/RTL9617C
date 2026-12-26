@@ -19,7 +19,7 @@ luci-app-rtl9617c-qos-v2
 luci-app-rtl9617c-pe
 
 # ---------------------------------------------------------------
-# for-zhangbin 插件组合
+# 附加插件组合
 luci-app-frpc
 frpc
 luci-app-zerotier
@@ -32,10 +32,9 @@ kmod-nft-tproxy
 kmod-wireguard
 kmod-tcp-bbr
 
-# 防撞车：不启用 tailscale、Airoha 平台包及与 qos-v2 互斥的 qos v1
+# 防撞车：不启用 tailscale 及与 qos-v2 互斥的 qos v1
 !tailscale
 !luci-app-tailscale-community
-!luci-app-airoha-npu
 !luci-app-rtl9617c-qos
 
 # ---------------------------------------------------------------
@@ -131,13 +130,15 @@ kmod-ovpn-backports
 
 # ---------------------------------------------------------------
 # IPTV v2 融合套件（rtl9617c feed: luci-app-rtl9617c-iptv-v2）
-# 注：WITH_RTP2HTTPD 依赖 rtp2httpd 只存在于 immortalwrt/packages，
-#     lyq1996 原生源码的官方 feed 没有，故显式关闭，只校验主包与两个子包。
+# r19 起 rtp2httpd 由 rtl9617c feed 的 net/rtp2httpd 提供，恢复 WITH_RTP2HTTPD；
+# WITH_UDPXY 关闭，避免拉入 udpxy。
 # ---------------------------------------------------------------
 luci-app-rtl9617c-iptv-v2
 rtl9617c-iptv-m2u-joiner
 rtl9617c-iptv-msd
-!luci-app-rtl9617c-iptv-v2_WITH_RTP2HTTPD
+rtp2httpd
+luci-app-rtl9617c-iptv-v2_WITH_RTP2HTTPD
+!luci-app-rtl9617c-iptv-v2_WITH_UDPXY
 
 # ---------------------------------------------------------------
 # 状态页温度挂件（rtl9617c_toys feed）

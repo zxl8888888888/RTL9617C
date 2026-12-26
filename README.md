@@ -9,8 +9,8 @@
 | Workflow | 干什么 | 什么时候用 |
 |---|---|---|
 | **Toolchain Builder** | 只编工具链（约 20~40 分钟），结果存进缓存 | 上游升了 GCC / 改了 `toolchain/`，或者想提前把工具链准备好 |
-| **RTL9617C OpenWrt Builder** | 编固件并发布 Release（tag 前缀 `rtl9617c-`） | **每次 push 到任意分支自动触发**；也可手动触发并指定参数 |
-| **Update Checker** | 每 6 小时自动检查 `lyq1996/rtl9617c-openwrt@refactor` 新提交并提醒（不自动触发构建） | 自动巡检或手动检查上游更新 |
+| **RTL9617C OpenWrt Builder** | 编固件并发布 Release（tag 前缀 `rtl9617c-`） | **手动触发**（选择源码与机型）；push 不再自动构建 |
+| **Update Checker** | 每 6 小时自动检查 `crysister/rtl9617c-immortalwrt@master` 与 `lyq1996/rtl9617c-openwrt@refactor` 新提交并提醒（不自动触发构建） | 自动巡检或手动检查上游更新 |
 
 工具链编一次可以一直复用，固件构建会自动跳过那一段。两者通过**工具链指纹**（`.github/scripts/toolchain-fingerprint.sh`）对上同一份缓存。
 
@@ -22,7 +22,7 @@
 
 ### 平时编固件
 
-**push 到仓库任意分支时会自动运行**（按下面的默认参数构建并发布 Release）。需要指定其他机型/源码时，再手动触发：
+**在 Actions 页面手动触发**（默认参数编译并发布 Release；push 不自动构建，避免误触发旧配置或清理 Release）。
 
 1. 打开仓库的 **Actions** 页面，左侧选 **RTL9617C OpenWrt Builder**
 2. 点 **Run workflow**，核对参数（默认分支 `main`）：
@@ -55,6 +55,7 @@
 | `youhua_pt1500_h10_2p5g` | 友华 Youhua PT1500-H10 (2.5G) | 10G PON + 2.5G 口 + **原生 ARM64 FXS 电话口**（`image/Makefile` + `diy-part1.sh` 按机型并入 `kmod-sound-core`、FXS 驱动/工具、LuCI 中文包与 H.248 网关；无 WiFi） |
 | `youhua_pt1500_h01_2p5g` | 友华 Youhua PT1500-H01 (2.5G) | 10G PON + 2.5G 口，无电话口精简版 |
 | `youhua_pt1570_h10_cu_2p5g` | 友华 Youhua PT1570-H10-CU (2.5G) | 10G PON + 2.5G 口 + **Wi-Fi 6 WFO 硬件加速** + **原生 ARM64 FXS 电话口**（WiFi 与 FXS 包由 `image/Makefile` 按机型并入） |
+| `youhua_pt1570_h10_ct_2p5g` | 友华 Youhua PT1570-H10-CT (2.5G) | 10G PON + 2.5G 口 + **Wi-Fi 6 WFO 硬件加速** + **原生 ARM64 FXS 电话口** |
 | `tianyi_tyfza1_2p5g` | 天邑 Tianyi TYFZA1 (2.5G) | 10G PON + 2.5G 口 + **Wi-Fi 6 WFO 硬件加速** + **原生 ARM64 FXS 电话口与 H.248 语音网关** + **FTTR**（WiFi/FXS/FTTR 包按机型并入；FXS 扩展包与 FTTR 包由 `diy-part1.sh` 注入；与复古 56k 拨号包互斥） |
 | `tianyi_tyfca1_2p5g` | 天邑 Tianyi TYFCA1 (2.5G) | 2026-12 新增机型，RTL9607DM GPON ONT + 2.5G 口 + Wi-Fi 6；SPI-NAND 仅 IO0/IO1 接线、PON 激光使能走 switch GPIO 139 |
 | `youhua_pt1570_r10_4ge` | 友华 Youhua PT1570-R10 (4GE) | 10G PON + 4 个千兆网口 + **Wi-Fi 6 WFO 硬件加速**，无电话口 |
@@ -63,7 +64,7 @@
 | `tianyi_tyfza1_4ge_asic` | 天邑 Tianyi TYFZA1 (4GE ASIC) | 4GE ASIC / UMM1001M 版 TYFZA1，Wi-Fi 6 WFO + FXS/H.248 + FTTR |
 | `all` | 以上全部机型 | 一次编译所选源码支持的全部 RTL9617C 机型 |
 
-> 注：2026-12 上游两边机型表已对齐，以上 9 款在 `lyq1996/rtl9617c-openwrt` 与 `crysister/rtl9617c-immortalwrt` 均有定义，不再区分源码限制。`fork` 源码不做机型限制，请自行确认设备表。
+> 注：2026-12 上游两边机型表已对齐，以上 10 款在 `lyq1996/rtl9617c-openwrt` 与 `crysister/rtl9617c-immortalwrt` 均有定义，不再区分源码限制。`fork` 源码不做机型限制，请自行确认设备表。
 
 > **功能包按机型裁剪**：WiFi（`wpad-mbedtls` + `kmod-rtw89-*` + `kmod-rtl9617c-wfo`）只进带无线的机型；FXS 电话（`kmod-sound-core` + FXS 驱动/工具 + H.248 + LuCI）只进带电话口的机型；FTTR（`openwrt-fttr` + `luci-app-fttr` + `kmod-tyfza1-cane-fpga`）只进天邑 TYFZA1 四款机型。由 `image/Makefile` 的 `DEVICE_PACKAGES` 控制，`diy-part1.sh` 负责补齐 FXS 扩展包和 FTTR 包并做分组自检。
 
@@ -76,7 +77,7 @@
 - **10G-PON 原生协议栈**：`rtl9617c-pon-control`（C11 + Rust OMCI/OAM）+ `luci-app-rtl9617c-pon`（光功率 DDMI 遥测、LOID/SN 认证、CPU 调频、IPTV & 组播页）
 - **双核 800 MHz PE0/PE1 协处理器卸载**：`rtl9617c-pe-offload` + `luci-app-rtl9617c-pe`（FQ-CoDel / IPSec ESP / SRv6 / IPTV 组播硬件直发 / 闲时自动关钟省电）
 - **智能硬件流控与首包 DPI（v2）**：`luci-app-rtl9617c-qos-v2`（TLS/QUIC SNI 首包识别、8-VoQ 硬件队列、POL2 硬件限速与流量审计；与 v1 `luci-app-rtl9617c-qos` 互斥）
-- **硬件转发与网络基础**：L2/L3 FE 流表卸载（`kmod-nf-flow`、`kmod-nft-offload`、`kmod-nf-conntrack-bridge`、`kmod-nft-tproxy`）、`kmod-wireguard`、`kmod-tcp-bbr`、`kmod-sched-cake`
+- **硬件转发与网络基础**：L2/L3 FE 流表卸载（`kmod-nf-flow`、`kmod-nft-offload`、`kmod-nft-bridge`、`kmod-nft-tproxy`；由 `kmod-nft-offload` 打开 `CONFIG_NF_FLOW_TABLE_INET` / `CONFIG_NFT_FLOW_OFFLOAD`，内核 `CONFIG_NETFILTER_FAMILY_BRIDGE=y`）、`kmod-wireguard`、`kmod-tcp-bbr`、`kmod-sched-cake`
 - **状态页温度挂件**：`luci-app-rtl9617c-status-temp`（来自 `rtl9617c_toys` feed），在 LuCI「状态 → 总览」插入 SoC 温度行；若 `autocore` / `tempinfo` 已显示温度会自动去重，无需给 `feeds/luci` 打补丁。上游已弃用旧的 `apply-luci-patches.sh` 方案。
 
 ### 2. 附加插件组合
@@ -92,7 +93,7 @@
 ### 3. IPTV 与组播说明
 
 - **已自带**：内核 `rtl9617c-fe` 硬件组播转发、PE 协处理器 IPTV 组播直发、`luci-app-rtl9617c-pon` 内置「IPTV & 组播」页面（查看 OLT 组播通道、开关网桥 IGMP snooping / querier），以及随 `files/` 打入固件的 `/www/iptv.m3u8`（访问 `http://192.168.1.1/iptv.m3u8`）。
-- **IPTV v2 融合套件**：`luci-app-rtl9617c-iptv-v2`（上游 2026-12-10 新增）集成 PE 0-CPU M2U 多播保活 + `rtl9617c-iptv-msd`（FCC 快速换台 / RTSP 转 HTTP 单播）。默认的 `WITH_RTP2HTTPD` 可选依赖已显式关闭——`rtp2httpd` 只在 ImmortalWrt packages feed 存在，`lyq1996` 原生源码的官方 feed 没有，为保证两种源码都能编译，保持关闭。
+- **IPTV v2 融合套件**：`luci-app-rtl9617c-iptv-v2`（上游 2026-12-10 新增）集成 PE 0-CPU M2U 多播保活 + `rtl9617c-iptv-msd`（FCC 快速换台 / RTSP 转 HTTP 单播）+ `rtp2httpd`（FCC/RTSP HTTP 单播后端）。r19 起恢复默认 `WITH_RTP2HTTPD=y`：`rtp2httpd` 已由两棵源码树共用的 `crysister/rtl9617c-packages` feed（`net/rtp2httpd`）提供，不再依赖 ImmortalWrt 专属 packages feed；`WITH_UDPXY` 显式关闭。
 - **未默认预装**：不包含 `udpxy` / `luci-app-udpxy` 和 `igmpproxy`；如有需要可在 `configs/rtl9617c.config` 中追加对应包（官方 OpenWrt feeds 均有提供）。
 
 ---

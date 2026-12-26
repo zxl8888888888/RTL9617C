@@ -6,7 +6,7 @@
 #   .github/workflows/openwrt-builder.yml
 #
 name: 编译环境准备
-description: 安装 PonWrt 编译依赖、设置时区、准备 /workdir
+description: 安装 RTL9617C 编译依赖、设置时区、准备 /workdir
 
 inputs:
   tz:

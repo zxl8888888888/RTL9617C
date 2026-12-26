@@ -20,7 +20,10 @@ echo "=========================================="
 # 修复 crysister/rtl9617c-immortalwrt 上游 image/Makefile 中的包名拼写错误：
 # net/conntrack-tools 只产出 conntrack / conntrackd，没有名为 conntrack-tools 的包，
 # 在 PER_DEVICE_ROOTFS=y 下会导致最后 apk 组装 rootfs 报 "conntrack-tools (no such package)"。
-IMG_MK="target/linux/rtl9617c/image/Makefile"
+# 上游 crysister master 已把 target/linux/rtl9617c 改名为 target/linux/taurus，
+# 两个名字都探测，旧的 lyq1996 源码树仍然可用。
+IMG_MK="target/linux/taurus/image/Makefile"
+[ -f "$IMG_MK" ] || IMG_MK="target/linux/rtl9617c/image/Makefile"
 if [ -f "$IMG_MK" ] && grep -qw 'conntrack-tools' "$IMG_MK"; then
   sed -i 's/\bconntrack-tools\b/conntrack/g' "$IMG_MK"
   echo "✅ 已修正 $IMG_MK 中的 conntrack-tools -> conntrack"
@@ -186,41 +189,21 @@ clone() {  # clone <url> <dir> [branch]
 # ---------------------------------------------------------
 # FTTR feeds（设备：天邑 TYFZA1 / RTL9617C）
 #
-# 1) fengUi/PonWRT-TYFZA1-FTTR：只保留 tyfza1-fttr-olt（当前默认关闭，
-#    留着方便切换）。它与下面两个包都会装 luci-app-fttr.json，不能同时开；
-#    其余 4 个目录要么不是独立 OpenWrt 包，要么与新 feed 同名，全部清掉。
-# 2) LazuliKao/openwrt-fttr @ feat/tianyi-tyfza1：Rust 后端 + TYFZA1 FPGA 驱动
-# 3) crysister/luci-app-rtl9617c-fttr @ package：配套 LuCI 控制中心
-# 这两个分支正是 crysister/rtl9617c-packages 里的子模块指向版本。
+# 优先使用 crysister/openwrt-fttr @ main（已原生兼容 TARGET_taurus 与
+# TARGET_rtl9617c）；拉取失败时回退 LazuliKao/openwrt-fttr 并补双目标兼容。
+# 原先克隆的 fengUi/PonWRT-TYFZA1-FTTR 只保留 tyfza1-fttr-olt，
+# 而该包被 required-packages.txt 的 !tyfza1-fttr-olt 禁用，故已移除。
 # ---------------------------------------------------------
-FTTR_FEED="${GITHUB_WORKSPACE:-$PWD}/fttr-feed"
-if [ ! -d "$FTTR_FEED" ]; then
-  if ! clone https://github.com/fengUi/PonWRT-TYFZA1-FTTR.git "$FTTR_FEED" main; then
-    echo "::error::FTTR feed 源码拉取失败"
+FTTR_CORE_FEED="${GITHUB_WORKSPACE:-$PWD}/fttr_core-feed"
+if ! clone https://github.com/crysister/openwrt-fttr.git "$FTTR_CORE_FEED" main; then
+  echo "::warning::crysister/openwrt-fttr 拉取失败，回退上游 LazuliKao/openwrt-fttr"
+  rm -rf "$FTTR_CORE_FEED"
+  if ! clone https://github.com/LazuliKao/openwrt-fttr.git "$FTTR_CORE_FEED" main; then
+    echo "::error::openwrt-fttr (main) 拉取失败"
     exit 1
   fi
-fi
-if [ -d "$FTTR_FEED/fttr" ]; then
-  rm -rf "$FTTR_FEED/fttr/luci-app-fttr-src" \
-         "$FTTR_FEED/fttr/tyfza1-fttr-ni" \
-         "$FTTR_FEED/fttr/luci-app-fttr" \
-         "$FTTR_FEED/fttr/openwrt-fttr"
-  if ! grep -q 'src-link fttr ' feeds.conf.default; then
-    echo "src-link fttr $FTTR_FEED/fttr" >> feeds.conf.default
-    echo "✅ 已追加 FTTR feed: $FTTR_FEED/fttr"
-  fi
-  echo "   FTTR 可用包: $(find "$FTTR_FEED/fttr" -mindepth 1 -maxdepth 1 -type d -printf '%f ' 2>/dev/null)"
-else
-  echo "::error::$FTTR_FEED/fttr 不存在，FTTR feed 未添加"
-  exit 1
-fi
-
-FTTR_CORE_FEED="${GITHUB_WORKSPACE:-$PWD}/fttr_core-feed"
-# 上游 rtl9617c-packages 已把 openwrt-fttr 子模块分支从 feat/tianyi-tyfza1
-# 切到 main（TYFZA1 优化已合入 main 并带安全加固），这里跟随保持一致。
-if ! clone https://github.com/LazuliKao/openwrt-fttr.git "$FTTR_CORE_FEED" main; then
-  echo "::error::openwrt-fttr (main) 拉取失败"
-  exit 1
+  sed -i 's/\bTARGET_rtl9617c\b/TARGET_taurus || TARGET_rtl9617c/g' "$FTTR_CORE_FEED/fttr/Makefile"
+  sed -i 's/@TARGET_rtl9617c/@(TARGET_taurus||TARGET_rtl9617c)/g' "$FTTR_CORE_FEED/tyfza1-cane-fpga/Makefile"
 fi
 if [ -f "$FTTR_CORE_FEED/fttr/Makefile" ] && [ -f "$FTTR_CORE_FEED/tyfza1-cane-fpga/Makefile" ]; then
   if ! grep -q 'src-link fttr_core ' feeds.conf.default; then
@@ -232,30 +215,13 @@ else
   exit 1
 fi
 
-FTTR_LUCI_FEED="${GITHUB_WORKSPACE:-$PWD}/fttr_luci-feed"
-if ! clone https://github.com/crysister/luci-app-rtl9617c-fttr.git "$FTTR_LUCI_FEED" package; then
-  echo "::error::luci-app-rtl9617c-fttr (package) 拉取失败"
-  exit 1
-fi
-if [ -f "$FTTR_LUCI_FEED/Makefile" ]; then
-  if ! grep -q 'src-link fttr_luci ' feeds.conf.default; then
-    echo "src-link fttr_luci $FTTR_LUCI_FEED" >> feeds.conf.default
-    echo "✅ 已追加 FTTR LuCI feed: $FTTR_LUCI_FEED"
-  fi
-else
-  echo "::error::$FTTR_LUCI_FEED/Makefile 不存在"
-  exit 1
-fi
+# 配套 LuCI（crysister/luci-app-rtl9617c-fttr）已由 rtl9617c feed 的子模块
+# luci-app-fttr 提供，不再单独 src-link 该仓库根目录（它本身是 package，不是 feed）。
 
 # ---------------------------------------------------------
 # 插件开关
 # ---------------------------------------------------------
 ADD_ZEROTIER_LUCI=true  # luci-app-zerotier（若上游 feeds 已用 immortalwrt/luci 则自动跳过防撞车）
-
-ADD_PASSWALL2=false     # luci-app-passwall2
-ADD_OPENCLASH=false     # luci-app-openclash ⚠ 依赖 Ruby/Rust，编译极慢
-ADD_MOSDNS=false        # luci-app-mosdns
-ADD_LUCKY=false         # luci-app-lucky（DDNS + socat）
 
 USES_IMMORTAL_LUCI=false
 if [ -f feeds.conf.default ] && grep -qi 'immortalwrt/luci' feeds.conf.default; then
@@ -291,49 +257,6 @@ if [ "$ADD_ZEROTIER_LUCI" = "true" ]; then
     fi
     rm -rf "$ZT_TMP"
   fi
-fi
-
-# ---------------------------------------------------------
-# passwall2
-# ---------------------------------------------------------
-if [ "$ADD_PASSWALL2" = "true" ]; then
-  clone https://github.com/Openwrt-Passwall/openwrt-passwall2 "$PKG_DIR/openwrt-passwall2" main
-  clone https://github.com/xiaorouji/openwrt-passwall-packages "$PKG_DIR/openwrt-passwall-packages" main
-fi
-
-# ---------------------------------------------------------
-# openclash
-# ---------------------------------------------------------
-if [ "$ADD_OPENCLASH" = "true" ]; then
-  echo "::warning::OpenClash 会触发 Ruby/Rust 编译，耗时极长"
-  clone https://github.com/vernesong/OpenClash "$PKG_DIR/OpenClash" master
-  mv "$PKG_DIR/OpenClash/luci-app-openclash" "$PKG_DIR/luci-app-openclash" 2>/dev/null
-  rm -rf "$PKG_DIR/OpenClash"
-fi
-
-# ---------------------------------------------------------
-# mosdns
-# ---------------------------------------------------------
-if [ "$ADD_MOSDNS" = "true" ]; then
-  MD_TMP="$(mktemp -d)/mosdns"
-  if clone https://github.com/sbwml/luci-app-mosdns "$MD_TMP" v5 \
-     && [ -f "$MD_TMP/luci-app-mosdns/Makefile" ]; then
-    rm -rf "$PKG_DIR/luci-app-mosdns" "$PKG_DIR/geo2txt"
-    cp -r "$MD_TMP/luci-app-mosdns" "$PKG_DIR/"
-    if [ -f "$MD_TMP/geo2txt/Makefile" ]; then
-      cp -r "$MD_TMP/geo2txt" "$PKG_DIR/"
-      echo "✅ 已拷贝: geo2txt（luci-app-mosdns 依赖）"
-    fi
-    echo "✅ 已拷贝: luci-app-mosdns（本体用 feeds）"
-  else
-    echo "::error::luci-app-mosdns 拉取失败或结构变化"
-  fi
-  rm -rf "$MD_TMP"
-fi
-
-# --- lucky ---
-if [ "$ADD_LUCKY" = "true" ]; then
-  clone https://github.com/sirpdboy/luci-app-lucky "$PKG_DIR/luci-app-lucky" main
 fi
 
 # ---------------------------------------------------------

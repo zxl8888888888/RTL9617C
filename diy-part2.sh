@@ -7,10 +7,10 @@
 #   1) 时区 Asia/Shanghai (CST-8)
 #   2) 校验 files/www/iptv.m3u8 是否被带入（只校验，不生成）
 #
-# 本仓库原则：**除下面这两项，其余全部保持 ponwrt 上游默认**。
+# 本仓库原则：**除下面这两项，其余全部保持上游默认**。
 #   - 不改默认 LAN 地址（上游 192.168.1.1）
 #   - 不改主机名（上游 OpenWrt）
-#   - 不改主题（ponwrt 用 ImmortalWrt 的 luci feeds，默认已是 argon）
+#   - 不改主题（上游 ImmortalWrt luci feeds 默认已是 argon）
 #   - 不加固件版本后缀（保持上游 DISTRIB_DESCRIPTION 原样）
 #
 # 想改其中任何一项时，在对应位置显式加回改写逻辑即可。
@@ -28,9 +28,18 @@ echo "=========================================="
 CFG="package/base-files/files/bin/config_generate"
 
 if [ -f "$CFG" ]; then
-  sed -i "s/option timezone.*/option timezone 'CST-8'/" "$CFG"
-  sed -i "s/option zonename.*/option zonename 'Asia\/Shanghai'/" "$CFG"
-  echo "✅ config_generate 默认时区 -> CST-8 / Asia/Shanghai"
+  # 上游写的是 set system.@system[-1].timezone='GMT0' / .zonename='UTC'，
+  # 不是 option timezone 行；这里匹配真实行并强制校验，确保默认值生效。
+  if grep -q "set system\.@system\[-1\]\.timezone=" "$CFG" && grep -q "set system\.@system\[-1\]\.zonename=" "$CFG"; then
+    sed -i -E "s|^([[:space:]]*set system\.@system\[-1\]\.timezone=).*|\1'CST-8'|" "$CFG"
+    sed -i -E "s|^([[:space:]]*set system\.@system\[-1\]\.zonename=).*|\1'Asia/Shanghai'|" "$CFG"
+    grep -q "set system\.@system\[-1\]\.timezone='CST-8'" "$CFG" || { echo "::error::config_generate 时区 CST-8 修改失败"; exit 1; }
+    grep -q "set system\.@system\[-1\]\.zonename='Asia/Shanghai'" "$CFG" || { echo "::error::config_generate zonename Asia/Shanghai 修改失败"; exit 1; }
+    echo "✅ config_generate 默认时区 -> CST-8 / Asia/Shanghai"
+  else
+    echo "::error::config_generate 未找到预期的 timezone/zonename 行，无法设置默认时区"
+    exit 1
+  fi
 else
   echo "::warning::未找到 $CFG，跳过默认值修改"
 fi

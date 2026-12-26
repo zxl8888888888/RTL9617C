@@ -312,5 +312,5 @@ jobs:
             echo "| 缓存 | ❌ 保存失败：${{ steps.save.outcome }} |"
           fi
           echo ""
-          echo "> 固件构建（PonWrt Builder）会在 \`reuse_toolchain=true\` 时自动命中这个缓存。"
+          echo "> 固件构建（RTL9617C OpenWrt Builder）会在 \`reuse_toolchain=true\` 时自动命中这个缓存。"
         } >> "$GITHUB_STEP_SUMMARY"
