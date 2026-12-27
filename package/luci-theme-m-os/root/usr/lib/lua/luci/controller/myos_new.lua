@@ -29,6 +29,12 @@ local function device_profile(board)
     return "generic"
 end
 
+-- RTL9617C Wi-Fi package set covers 8 models; only PT1500-H01/H10 have no Wi-Fi.
+local function board_has_wifi(board)
+    local identity = ((board.model or "") .. " " .. (board.board_name or "")):lower():gsub("[^%w]", "")
+    return not (identity:find("pt1500h01", 1, true) or identity:find("pt1500h10", 1, true))
+end
+
 local function physical_ports(profile, devices)
     local known = {c5800688={"lan1","lan2","lan3","port5"},c8688={"port1","port2","port3","port5"},
         nbcpe688={"port3","port2","port1","port5"},c2000max={"eth1"},
@@ -564,10 +570,11 @@ function snapshot()
     local stable=previous.stable_ts and os.time()-previous.stable_ts>=0 and os.time()-previous.stable_ts<300 and not fast.needs_full
     local board = stable and previous.board or call("system", "board")
     local profile = device_profile(board)
+    local has_wifi = board_has_wifi(board)
     local info = fast.system
     local interfaces = call("network.interface", "dump").interface or {}
     local devices = call("network.device", "status")
-    local result = {board=board, profile=profile, system=info,
+    local result = {board=board, profile=profile, has_wifi=has_wifi, system=info,
         theme_version=rd("/usr/lib/opkg/info/luci-theme-m-os.control"):match("\nVersion: (%S+)"),
         ts=os.time(), sample=tonumber(rd("/proc/uptime"):match("^[%d.]+")), errors=errors,
         interfaces={}, ports={}, uplinks={}, wireless={}, clients={}, temperatures={},
@@ -691,31 +698,33 @@ function snapshot()
         end
     end
     for _, port in pairs(lan_port_by_number) do table.sort(port.client_ipv4) end
-    local radios=call("network.wireless","status")
-    for radio,r in pairs(radios) do
-        for _,i in ipairs(r.interfaces or {}) do
-            if i.ifname then
-                local w=call("iwinfo","info",{device=i.ifname})
-                local stations=call("iwinfo","assoclist",{device=i.ifname}).results or {}
-                local c=i.config or {}
-                append(result.wireless,{radio=radio,name=i.ifname,up=r.up and not c.disabled,
-                    ssid=w.ssid or c.ssid,channel=w.channel,frequency=w.frequency,
-                    htmode=w.htmode or (r.config or {}).htmode,encryption=w.encryption,
-                    clients=#stations,mode=w.mode})
-                for _,s in ipairs(stations) do
-                    if s.mac then
-                        local key=s.mac:lower()
-                        local n=names[key] or {}
-                        clients[key]={mac=key,name=n.name,ip=n.ip,kind=i.ifname,state="无线已关联",
-                            signal=s.signal,rx=s.rx and s.rx.rate,tx=s.tx and s.tx.rate,
-                            ssid=w.ssid or c.ssid,device=i.ifname,lease_expires=n.expires}
+    if has_wifi then
+        local radios=call("network.wireless","status")
+        for radio,r in pairs(radios) do
+            for _,i in ipairs(r.interfaces or {}) do
+                if i.ifname then
+                    local w=call("iwinfo","info",{device=i.ifname})
+                    local stations=call("iwinfo","assoclist",{device=i.ifname}).results or {}
+                    local c=i.config or {}
+                    append(result.wireless,{radio=radio,name=i.ifname,up=r.up and not c.disabled,
+                        ssid=w.ssid or c.ssid,channel=w.channel,frequency=w.frequency,
+                        htmode=w.htmode or (r.config or {}).htmode,encryption=w.encryption,
+                        clients=#stations,mode=w.mode})
+                    for _,s in ipairs(stations) do
+                        if s.mac then
+                            local key=s.mac:lower()
+                            local n=names[key] or {}
+                            clients[key]={mac=key,name=n.name,ip=n.ip,kind=i.ifname,state="无线已关联",
+                                signal=s.signal,rx=s.rx and s.rx.rate,tx=s.tx and s.tx.rate,
+                                ssid=w.ssid or c.ssid,device=i.ifname,lease_expires=n.expires}
+                        end
                     end
-                end
 
+                end
             end
         end
+        table.sort(result.wireless,function(a,b) return a.name<b.name end)
     end
-    table.sort(result.wireless,function(a,b) return a.name<b.name end)
     if profile=="n5000" then
         for mac,hint in pairs(call("luci-rpc","getHostHints")) do
             local client=clients[mac:lower()]

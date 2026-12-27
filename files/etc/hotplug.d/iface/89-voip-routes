@@ -1,5 +1,6 @@
 #!/bin/sh
 # Dynamic voice routes for VLAN46 voip interface (gateway changes with DHCP).
+[ -x /usr/bin/fxs-sipd ] || exit 0   # voice-capable models only
 [ "$INTERFACE" = "voip" ] || exit 0
 case "$ACTION" in ifup|ifupdate) ;; *) exit 0 ;; esac
 dev="$DEVICE"; [ -n "$dev" ] || dev="pon0.46"

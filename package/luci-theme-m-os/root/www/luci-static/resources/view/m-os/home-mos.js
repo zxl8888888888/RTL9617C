@@ -259,6 +259,7 @@ return view.extend({
    this.trafficPrevious={sample:this.initialSample.sample,boot:this.initialSample.boot,uplinks:list(this.initialSample.uplinks)};
   }
   this.initialSample=null;
+  this.wifiAvailable=this.previous?.has_wifi!==false;
   this.performanceMode='realtime';
   try{
    const saved=localStorage.getItem('myos-liquid-performance-v3');
@@ -284,6 +285,7 @@ return view.extend({
     node('div','m-layout-bottom m-layout-zone',['events','controls','version'].map(slot))
    ])
   ]);
+  if(!this.wifiAvailable){this.parts.wifi.dataset.unavailable='1';this.parts.wifi.hidden=true;}
   this.initTraffic();
   this.initQuality();
   this.initClients();
@@ -359,6 +361,8 @@ return view.extend({
  update:function(d,applyQuality=true){
   const trafficHistory=d.traffic_history,qualityHistory=d.quality_history,ping=d.ping;
   const light=d.lite===true;if(light)d=this.mergeSample(d);
+  this.wifiAvailable=d.has_wifi!==false;
+  if(!this.wifiAvailable){this.parts.wifi.dataset.unavailable='1';this.parts.wifi.hidden=true;}
   delete d.traffic_history;delete d.quality_history;delete d.ping;
   const prev=this.previous,dt=prev?d.sample-prev.sample:0;
   if(prev&&(dt<0||(prev.cpu&&d.cpu&&d.cpu.total<prev.cpu.total)))this.cpuReading=null;
@@ -545,6 +549,7 @@ return view.extend({
   });
  },
  renderWifi:function(d){
+  if(!this.wifiAvailable)return;
   this.replace('wifi',d.wireless,()=>card('无线网络','⌁',
    list(d.wireless).length?node('div','',list(d.wireless).map(w=>node('div','m-wifi-row',[
     node('span','m-wifi-icon','⌁'),node('div','',[
@@ -557,7 +562,7 @@ return view.extend({
  },
  renderProduct:function(d){
   this.replace('product',{board:d.board,profile:d.profile,uptime:Math.floor((d.system.uptime||0)/60)},()=>{
-   const img=E('img',{class:'m-product-image m-product-apple',decoding:'async',width:128,height:112,src:L.media('brand.png')+'?v=20261226-r19',alt:'m-os'});
+   const img=E('img',{class:'m-product-image m-product-apple',decoding:'async',width:128,height:112,src:L.media('brand.png')+'?v=20261227-r20',alt:'m-os'});
    img.addEventListener('error',()=>img.replaceWith(node('div','m-generic-device','▤')),{once:true});
    return node('section','m-card m-product',[
     img,node('div','m-product-copy',[
@@ -912,10 +917,11 @@ return view.extend({
  },
  initClients:function(){
   this.clients=[];this.clientPage=0;this.clientPageSize=12;
-  this.clientSearch=E('input',{type:'search',placeholder:'搜索设备名称、IP、MAC 或 SSID','aria-label':'搜索终端'});
-  this.clientFilter=E('select',{'aria-label':'筛选接入方式'},[
-   E('option',{value:'all'},'全部终端'),E('option',{value:'wifi'},'无线关联'),E('option',{value:'lan'},'LAN 邻居'),E('option',{value:'dhcp'},'仅租约记录')
-  ]);
+  this.clientSearch=E('input',{type:'search',placeholder:'搜索设备名称、IP、MAC'+(this.wifiAvailable?' 或 SSID':''),'aria-label':'搜索终端'});
+  const clientFilters=[E('option',{value:'all'},'全部终端')];
+  if(this.wifiAvailable)clientFilters.push(E('option',{value:'wifi'},'无线关联'));
+  clientFilters.push(E('option',{value:'lan'},'LAN 邻居'),E('option',{value:'dhcp'},'仅租约记录'));
+  this.clientFilter=E('select',{'aria-label':'筛选接入方式'},clientFilters);
   this.clientSearch.addEventListener('input',()=>{this.clientPage=0;this.drawClients();});
   this.clientFilter.addEventListener('change',()=>{this.clientPage=0;this.drawClients();});
   this.clientRows=E('tbody',{role:'rowgroup'});
@@ -930,7 +936,7 @@ return view.extend({
    node('div','m-table-scroll',E('table',{class:'m-table',role:'table'},[
     E('thead',{role:'rowgroup'},E('tr',{role:'row'},['终端 / MAC','IP 地址','接入与信号','详情'].map(t=>E('th',{role:'columnheader',scope:'col'},t)))),this.clientRows
    ])),node('div','m-client-footer',[this.clientSummary,this.clientPager]),this.clientCopyStatus,
-   node('div','m-cell-age','无线关联可确认接入；DHCP / ARP 记录不代表当前在线。点“详情”查看租约与协商速率。')
+   node('div','m-cell-age',this.wifiAvailable?'无线关联可确认接入；DHCP / ARP 记录不代表当前在线。点“详情”查看租约与协商速率。':'LAN 邻居与 DHCP 记录不代表当前在线。点“详情”查看租约与协商速率。')
   ]),this.clientCount));
   this.drawClients();
  },
@@ -1112,6 +1118,8 @@ return view.extend({
    ['连接详情','查看实时连接','admin/status/realtime/connections'],
    ['系统日志','查阅故障与事件','admin/status/syslog']
   ];
+  const wifiLink=items.findIndex(i=>i[0]==='无线管理');
+  if(!this.wifiAvailable&&wifiLink>=0)items.splice(wifiLink,1);
   this.parts.management.hidden=true;
   L.require('ui').then(ui=>ui.menu.load()).then(tree=>{
    const updateEntry=tree?.children?.admin?.children?.system?.children?.myos_update;
@@ -1127,17 +1135,16 @@ return view.extend({
   }).catch(()=>{this.parts.management.replaceChildren(card('网络管理','↗',node('p','m-empty','管理入口暂不可用，请刷新重试。')));this.parts.management.hidden=false;});
  },
  renderTopology:function(d){
-  const clients=list(d.clients),wifi=clients.filter(c=>c.state==='无线已关联').length;
+  const clients=list(d.clients),wifi=this.wifiAvailable?clients.filter(c=>c.state==='无线已关联').length:0;
   const activePorts=list(d.ports).filter(p=>p.carrier===true).length;
   const up=list(d.uplinks),net=list(d.interfaces).find(n=>n.device==='br-lan');
-  this.replace('topology',{up:up.map(n=>n.name),model:d.board.model,ip:net?.ipv4,wifi,activePorts,records:clients.length,radios:d.wireless},()=>{
+  this.replace('topology',{up:up.map(n=>n.name),model:d.board.model,ip:net?.ipv4,wifi,activePorts,records:clients.length,radios:this.wifiAvailable?d.wireless:null},()=>{
    const endpoint=(icon,title,description,tone)=>node('div','m-topology-node '+(tone||''),[
     node('div','m-topology-icon',glyph(icon)),node('strong','',title),node('small','',description)
    ]);
-   const branches=node('div','m-topology-branches',[
-    node('div','m-topology-branch',[glyph('⌘'),node('div','',[node('strong','',activePorts+' 个网口有链路'),node('small','','不等同于有线终端数量')])]),
-    node('div','m-topology-branch',[glyph('⌁'),node('div','',[node('strong','',wifi+' 台无线已关联'),node('small','',list(d.wireless).filter(w=>w.up).length+' 个无线接口启用')])])
-   ]);
+   const branchItems=[node('div','m-topology-branch',[glyph('⌘'),node('div','',[node('strong','',activePorts+' 个网口有链路'),node('small','','不等同于有线终端数量')])])];
+   if(this.wifiAvailable)branchItems.push(node('div','m-topology-branch',[glyph('⌁'),node('div','',[node('strong','',wifi+' 台无线已关联'),node('small','',list(d.wireless).filter(w=>w.up).length+' 个无线接口启用')])]));
+   const branches=node('div','m-topology-branches',branchItems);
    return card('逻辑连接概览','topology',node('div','',[
     node('div','m-topology-flow',[
      endpoint('↗',up.length?up.length+' 个默认出口':'未获取默认出口',up.map(n=>alias(d,n.name)).join(' + ')||'请检查接口与路由',up.length?'active':'quiet'),
@@ -1150,7 +1157,7 @@ return view.extend({
  },
  renderHealth:function(d){
   const m=d.system.memory||{},available=m.available!=null?m.available:(m.free||0)+(m.buffered||0)+(m.cached||0);
-  const rows=[],errors=Object.keys(d.errors||{}),cpu=list(d.temperatures).find(t=>t.name==='CPU');
+  const rows=[],errors=Object.keys(d.errors||{}).filter(k=>d.has_wifi!==false||!/iwinfo|wireless/i.test(k)),cpu=list(d.temperatures).find(t=>t.name==='CPU');
   if(!d.cpu||!m.total)rows.push(['部分系统指标未读取','CPU 或内存数据缺失，无法完整判断资源状态。','warn']);
   if(!list(d.uplinks).length)rows.push(['未读取到默认出口','检查 WAN 接口和默认路由。','warn']);
   if(cpu&&cpu.value>=85)rows.push(['设备温度较高',Number(cpu.value).toFixed(1)+' °C · 提醒阈值 85 °C，非厂商限值。','warn']);
@@ -1180,7 +1187,7 @@ return view.extend({
      add(alias(d,p.name)+(p.carrier?' 链路已接通':' 链路已断开'),p.role||'物理网口',p.carrier?'good':'warn');
    });
    const bad=snapshot=>Object.keys(snapshot.errors||{}).some(k=>/iwinfo|wireless/.test(k));
-   if(!light&&!bad(d)&&!bad(prev)){
+   if(this.wifiAvailable&&!light&&!bad(d)&&!bad(prev)){
     const before=list(prev.clients).filter(c=>c.state==='无线已关联'),after=list(d.clients).filter(c=>c.state==='无线已关联');
     const oldKeys=new Set(before.map(p=>p.mac)),newKeys=new Set(after.map(p=>p.mac));
     after.filter(c=>!oldKeys.has(c.mac)).forEach(c=>add('无线终端已关联',c.name||c.mac,'good'));

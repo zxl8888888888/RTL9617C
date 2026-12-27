@@ -1,6 +1,6 @@
 # m-os
 
-m-os（**luci-theme-m-os**）是面向 RTL9617C / OpenWrt LuCI ucode 的通用主题，当前包版本为 **1.2.3-r19**（`PKG_VERSION:=1.2.3`，`PKG_RELEASE:=19`，2026-12-26）。主题只提供界面、只读状态展示与自身缓存；不修改系统网络、拨号或 SIM 配置。
+m-os（**luci-theme-m-os**）是面向 RTL9617C / OpenWrt LuCI ucode 的通用主题，当前包版本为 **1.2.3-r20**（`PKG_VERSION:=1.2.3`，`PKG_RELEASE:=20`，2026-12-27）。主题只提供界面、只读状态展示与自身缓存；不修改系统网络、拨号或 SIM 配置。
 
 ## 当前能力
 
@@ -9,6 +9,12 @@ m-os（**luci-theme-m-os**）是面向 RTL9617C / OpenWrt LuCI ucode 的通用�
 - 侧栏时钟 / 公历农历、天气卡片（Open-Meteo，30 分钟刷新，可手动刷新）。
 - 仅安装一个主题包；不启用 7Dollar 等其他主题。主题缺省选择 / 清理由 `98-prune-themes`、`99-m-os` 负责。
 - 随包静态资源只有顶层 `*.css`、`*.js`、`*.png`；不再映射缺失的 `products/*.png` 或 `media/*.mp4`。
+
+## 1.2.3-r20（2026-12-27）
+
+- 无 Wi-Fi 机型（PT1500-H01 / PT1500-H10）：状态巡检不再调用 `network.wireless status` / `iwinfo`，避免出现 `network.wireless.status 未获取` 这类无意义的“部分采集源暂不可用”告警；`has_wifi=false` 由板卡型号判断。
+- 同一能力开关还会隐藏无 Wi-Fi 机型的无线网络卡片、拓扑里的无线分支、终端筛选中的“无线关联”选项及“无线管理”入口；有 Wi-Fi 机型保持原行为。
+- 版本串与静态资源缓存查询串升到 20261227-r20。
 
 ## 1.2.3-r19（2026-12-26）
 

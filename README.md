@@ -18,6 +18,13 @@
 
 ---
 
+## r20b-b27 变更（2026-12-27）
+
+- 对照编译矩阵校验 r20a：7 个带 FXS 的机型均含 `rtl9617c-fxs-sip`（`fxs-sipd` 同一 md5）；3 个无电话口机型无 FXS 包；8 个 Wi-Fi 机型有 WiFi 包，PT1500-H01/H10 无 `wpad`/`rtw89`/`rtl9617c-wfo` 包；10 个机型均无旧 SIM/蜂窝包残留。
+- 无 Wi-Fi 的 **PT1500-H01 / PT1500-H10**：主题后端按 board 判定 `has_wifi=false`，不再调用 `network.wireless status` / `iwinfo`，消除状态巡检里的 `network.wireless.status 未获取` 误报；前端同时隐藏无线网络卡片、拓扑无线分支、终端“无线关联”筛选选项和“无线管理”入口。Wi-Fi 机型原样保留。
+- `VERSION` 更新为 `r20b-b27`；主题升到 `luci-theme-m-os 1.2.3-r20`（静态资源缓存串 `20261227-r20`）。
+- 校验时发现 `89-voip-routes` 作为共享 files 也落在无电话口机型上，虽然只会在 `INTERFACE=voip` 时动作；已加 `fxs-sipd` 可执行文件守卫，避免无语音包机型被误触发。
+
 ## r20a 变更（2026-12-26）
 
 - **带电话口的 7 个机型补齐 SIP 语音守护进程 `rtl9617c-fxs-sip`（fxs-sipd）**：PT1500-H10 / PT1570-H10-CU / PT1570-H10-CT / TYFZA1（2.5G·4GE·2.5G-ASIC·4GE-ASIC），在原有 FXS + H.248 包之外加入 rtl9617c-fxs-sip（带 LuCI SIP 配置页）
@@ -63,7 +70,7 @@
 | `profile` | 型号 | 硬件与专属包说明 |
 |---|---|---|
 | `youhua_pt1500_h10_2p5g` | 友华 Youhua PT1500-H10 (2.5G) | 10G PON + 2.5G 口 + **原生 ARM64 FXS 电话口**（`image/Makefile` + `diy-part1.sh` 按机型并入 `kmod-sound-core`、FXS 驱动/工具、LuCI 中文包与 H.248 网关；无 WiFi） |
-| `youhua_pt1500_h01_2p5g` | 友华 Youhua PT1500-H01 (2.5G) | 10G PON + 2.5G 口，无电话口精简版 |
+| `youhua_pt1500_h01_2p5g` | 友华 Youhua PT1500-H01 (2.5G) | 10G PON + 2.5G 口，无电话口、无 WiFi 精简版 |
 | `youhua_pt1570_h10_cu_2p5g` | 友华 Youhua PT1570-H10-CU (2.5G) | 10G PON + 2.5G 口 + **Wi-Fi 6 WFO 硬件加速** + **原生 ARM64 FXS 电话口**（WiFi 与 FXS 包由 `image/Makefile` 按机型并入） |
 | `youhua_pt1570_h10_ct_2p5g` | 友华 Youhua PT1570-H10-CT (2.5G) | 10G PON + 2.5G 口 + **Wi-Fi 6 WFO 硬件加速** + **原生 ARM64 FXS 电话口**（WiFi 与 FXS 包由 `image/Makefile` 按机型并入） |
 | `tianyi_tyfza1_2p5g` | 天邑 Tianyi TYFZA1 (2.5G) | 10G PON + 2.5G 口 + **Wi-Fi 6 WFO 硬件加速** + **原生 ARM64 FXS 电话口与 H.248 语音网关** + **FTTR**（WiFi/FXS/FTTR 包按机型并入；FXS 扩展包与 FTTR 包由 `diy-part1.sh` 注入；与复古 56k 拨号包互斥） |
@@ -142,7 +149,7 @@
 | `.github/required-packages.txt` | `defconfig` 后的必选包与禁装包（`!` 前缀）硬校验清单 |
 | `configs/rtl9617c.config` | RTL9617C 基准配置（公共套件 + 中文 LuCI + 附加插件组合） |
 | `diy-part1.sh` | 复制本地 m-os 包到 `package/`、克隆 OpenClash 到 `package/custom/`、追加 FTTR feeds；修正 `image/Makefile` 并按机型注入 FXS / FTTR 功能包 |
-| `VERSION` | 固件版本号唯一来源（当前 `r20`），workflow tag 与 `diy-part2.sh` 共同读取 |
+| `VERSION` | 固件版本号唯一来源（当前 `r20b-b27`），workflow tag 与 `diy-part2.sh` 共同读取 |
 | `diy-part2.sh` | 移除 bootstrap 依赖、映射 m-os 主题名、读取 `VERSION` 注入 `include/version.mk`、设置默认时区 `Asia/Shanghai`、校验 `files/www/iptv.m3u8` |
 | `files/www/iptv.m3u8` | 自定义 IPTV 直播列表，打包至固件 `/www/iptv.m3u8` |
 
@@ -156,7 +163,7 @@
 |---|---|
 | 时区 | 修改 `config_generate` 的 `set system.@system[-1].timezone/zonename` 为 **Asia/Shanghai (`CST-8`)** 并强制校验 |
 | IPTV 列表 | 校验并带入 `/www/iptv.m3u8` |
-| 固件版本号 | 从仓库根 `VERSION` 读取，由 `diy-part2.sh` 注入 `include/version.mk`（`DISTRIB_RELEASE='r20'`，tag 也由该文件生成） |
+| 固件版本号 | 从仓库根 `VERSION` 读取，由 `diy-part2.sh` 注入 `include/version.mk`（当前 `DISTRIB_RELEASE='r20b-b27'`，tag 也由该文件生成） |
 | 默认 LAN / 主机名 | 保持上游默认（`192.168.1.1` / `OpenWrt`） |
 | CPU 默认频率 | 遵循上游首启脚本默认锁定 **1000 MHz**（稳定性优先，可在 LuCI 中按需调整 OPP 档位） |
 
