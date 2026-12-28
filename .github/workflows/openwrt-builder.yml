@@ -740,6 +740,69 @@ jobs:
         echo "FILE_DATE=_${FDATE}" >> "$GITHUB_ENV"
         echo "artifact_name=RTL9617C_firmware_${DN}_${FDATE}" >> "$GITHUB_OUTPUT"
 
+    - name: 校验语音包覆盖 (profiles.json)
+      if: steps.compile.outputs.status == 'success' && env.UPLOAD_FIRMWARE == 'true' && !cancelled()
+      run: |
+        python3 - <<'PY'
+        import glob, json, os, sys
+
+        FXS_MODELS = {
+            "youhua_pt1500_h10_2p5g",
+            "youhua_pt1570_h10_cu_2p5g",
+            "youhua_pt1570_h10_ct_2p5g",
+            "tianyi_tyfza1_2p5g",
+            "tianyi_tyfza1_4ge",
+            "tianyi_tyfza1_2p5g_asic",
+            "tianyi_tyfza1_4ge_asic",
+        }
+        NON_FXS_MODELS = {
+            "youhua_pt1500_h01_2p5g",
+            "tianyi_tyfca1_2p5g",
+            "youhua_pt1570_r10_4ge",
+        }
+        FXS_PKGS = (
+            "kmod-rtl9617c-fxs", "kmod-sound-core", "rtl9617c-fxs-tools",
+            "rtl9617c-fxs-h248", "rtl9617c-fxs-sip", "luci-app-rtl9617c-fxs",
+            "luci-i18n-rtl9617c-fxs-zh-cn",
+        )
+
+        files = glob.glob("openwrt/bin/targets/*/*/profiles.json")
+        if not files:
+            print("::error::找不到 profiles.json，无法校验语音包覆盖")
+            sys.exit(1)
+        profiles = json.load(open(files[0], encoding="utf-8")).get("profiles", {})
+        selected = os.environ.get("PROFILE", "all")
+
+        if selected == "all":
+            targets = sorted(FXS_MODELS | NON_FXS_MODELS)
+        elif selected in profiles:
+            targets = [selected]
+        else:
+            print(f"[voice] profiles.json 未含 {selected}，单机型构建跳过语音包覆盖校验")
+            sys.exit(0)
+
+        bad = False
+        for name in targets:
+            if name not in profiles:
+                print(f"::error::{name} 不在 profiles.json 中")
+                bad = True
+                continue
+            got = set(profiles[name].get("device_packages", []))
+            if name in FXS_MODELS:
+                miss = [p for p in FXS_PKGS if p not in got]
+                if miss:
+                    print(f"::error::{name} 缺少语音包: {' '.join(miss)}")
+                    bad = True
+            else:
+                leak = [p for p in got if "fxs" in p]
+                if leak:
+                    print(f"::error::{name} 是无电话口机型却带了 FXS 包: {' '.join(sorted(leak))}")
+                    bad = True
+        if bad:
+            sys.exit(1)
+        print(f"✅ 语音包覆盖校验通过: {len(targets)} 个机型")
+        PY
+
     - name: Save toolchain cache
       # 保存条件 = 「key 没有精确存在」（cache-hit != 'true'）。
       #

@@ -65,7 +65,7 @@ fi
 #
 # 上游 image/Makefile 已用 DEVICE_PACKAGES 把 WiFi 限定在带无线的机型；
 # 这里把同样按硬件裁剪的 FXS 扩展包和 FTTR 包补进对应机型的 DEVICE_PACKAGES：
-#   - FXS：仅带电话口的机型，补 kmod-sound-core / H.248 / LuCI / 中文
+#   - FXS：仅带电话口的机型，补 kmod-sound-core / FXS 驱动/工具 / H.248 / SIP（rtl9617c-fxs-sip） / LuCI / 中文
 #   - FTTR：仅天邑 TYFZA1 四款（2.5G/4GE × FPGA/ASIC），补 openwrt-fttr + LuCI + 驱动
 # 无 WiFi / 无电话 / 无 FTTR 的机型不会从全局配置继承这些包。
 # 旧 fork（如 jsntit）没有汇总变量时跳过并发出 warning。
