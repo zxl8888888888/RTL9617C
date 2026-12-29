@@ -230,34 +230,81 @@ function weather()
     output(result)
 end
 
+local function weather_geocode(name)
+    local url = "https://geocoding-api.open-meteo.com/v1/search?name=" .. weather_urlencode(name) ..
+        "&count=8&language=zh&format=json"
+    local data = weather_fetch_json(url)
+    if not data then return nil end
+    local out = {}
+    for _, r in ipairs(type(data.results) == "table" and data.results or {}) do
+        local city = weather_clean_text(r.name, 80)
+        local latitude, longitude = tonumber(r.latitude), tonumber(r.longitude)
+        if city ~= "" and latitude and longitude
+            and latitude >= -90 and latitude <= 90 and longitude >= -180 and longitude <= 180 then
+            out[#out + 1] = {
+                name = city,
+                admin1 = weather_clean_text(r.admin1, 80),
+                country = weather_clean_text(r.country, 80),
+                latitude = latitude,
+                longitude = longitude,
+                feature_code = tostring(r.feature_code or ""),
+                population = tonumber(r.population) or 0
+            }
+        end
+    end
+    return out
+end
+
+local function weather_place_rank(place)
+    local code = tostring(place.feature_code or "")
+    if code == "PPLC" then return 1 end
+    if code == "PPLA" then return 2 end
+    if code == "PPLA2" then return 3 end
+    if code == "PPLA3" then return 4 end
+    if code == "PPLA4" then return 5 end
+    if code == "PPL" then return 6 end
+    return 7
+end
+
 function weather_city_search()
     local query = weather_clean_text(luci.http.formvalue("q"), 80)
     if query == "" then
         luci.http.status(400, "Empty city query")
         return output({error="请输入城市名"})
     end
-    local url = "https://geocoding-api.open-meteo.com/v1/search?name=" .. weather_urlencode(query) ..
-        "&count=8&language=zh&format=json"
-    local data = weather_fetch_json(url)
-    if not data then
+    -- Open-Meteo often ranks "珠海" as a village in 山东 and only finds the
+    -- real 珠海市 with the 市 suffix; conversely "北京市" can return nothing
+    -- while "北京" works. Always search both equivalent forms and merge.
+    local names = {query}
+    local shi = "市"  -- UTF-8 三字节（Lua 5.1 不支持 \x 转义）
+    if query:sub(-#shi) == shi and #query > #shi then
+        names[#names + 1] = query:sub(1, #query - #shi)
+    elseif query:sub(-#shi) ~= shi then
+        names[#names + 1] = query .. shi
+    end
+    local all, seen, succeeded = {}, {}, 0
+    for _, name in ipairs(names) do
+        local found = weather_geocode(name)
+        if found then
+            succeeded = succeeded + 1
+            for _, r in ipairs(found) do
+                local key = string.format("%s|%s|%s|%.4f|%.4f", r.name, r.admin1, r.country, r.latitude, r.longitude)
+                if not seen[key] then seen[key] = true; all[#all + 1] = r end
+            end
+        end
+    end
+    if succeeded == 0 then
         luci.http.status(502, "City search failed")
         return output({error="城市搜索失败，请检查网络后重试"})
     end
+    table.sort(all, function(a, b)
+        local ra, rb = weather_place_rank(a), weather_place_rank(b)
+        if ra ~= rb then return ra < rb end
+        if a.population ~= b.population then return a.population > b.population end
+        return a.name < b.name
+    end)
     local results = {}
-    for _, r in ipairs(type(data.results) == "table" and data.results or {}) do
-        local name = weather_clean_text(r.name, 80)
-        local latitude, longitude = tonumber(r.latitude), tonumber(r.longitude)
-        if name ~= "" and latitude and longitude
-            and latitude >= -90 and latitude <= 90 and longitude >= -180 and longitude <= 180 then
-            results[#results + 1] = {
-                name = name,
-                admin1 = weather_clean_text(r.admin1, 80),
-                country = weather_clean_text(r.country, 80),
-                latitude = latitude,
-                longitude = longitude
-            }
-        end
-    end
+    for i = 1, math.min(#all, 12) do results[i] = all[i] end
     output({results=results})
 end
 
