@@ -139,7 +139,14 @@ end
 
 local function weather_clean_text(value, limit)
     local text = type(value) == "string" and value or ""
-    text = text:gsub("[%c]", ""):gsub("^%s+", ""):gsub("%s+$", "")
+    -- Filter ASCII control bytes only. A [%c] class can eat UTF-8 bytes such as
+    -- the 0xC2..0x9F continuation range and corrupt Chinese city names.
+    text = text:gsub(".", function(ch)
+        local byte = string.byte(ch)
+        if byte < 32 or byte == 127 then return "" end
+        return ch
+    end)
+    text = text:gsub("^%s+", ""):gsub("%s+$", "")
     if limit and #text > limit then text = text:sub(1, limit) end
     return text
 end
