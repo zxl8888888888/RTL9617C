@@ -364,3 +364,8 @@ body.myos-new :is(.nb-cellular,.nb-cellular-menu,.nb-cellular-form){
 .m-sidebar-weather-empty{padding:7px 0;color:var(--m-muted);font-size:.68rem}
 .m-weather-refresh{border:1px solid var(--m-line);border-radius:999px;background:transparent;color:var(--m-muted);font:inherit;font-size:.6rem;line-height:1;padding:3px 7px;cursor:pointer}
 .m-weather-refresh:hover{color:var(--m-text);border-color:var(--m-accent)}
+.m-weather-actions{display:flex;align-items:center;gap:4px}.m-sidebar-weather-empty+.m-weather-pick{margin-top:6px;width:100%}
+.m-weather-city-dialog h2{font-size:18px;margin:0 0 8px}.m-weather-city-dialog p{font-size:14px;line-height:1.55;margin:0 0 12px;color:var(--m-muted)}
+.m-weather-city-form{display:flex;gap:8px}.m-weather-city-form input{flex:1;min-width:0;border:1px solid var(--m-line);border-radius:12px;background:var(--m-inset);color:var(--m-text);padding:8px 10px;font:inherit;font-size:14px}
+.m-weather-city-results{display:grid;gap:6px;max-height:248px;overflow:auto;margin:10px 0}.m-weather-city-result{text-align:left;border:1px solid var(--m-line);border-radius:12px;background:var(--m-inset);color:var(--m-text);padding:8px 10px;font:inherit;font-size:14px;cursor:pointer}.m-weather-city-result:hover{background:var(--m-blue-soft)}.m-weather-city-result:disabled{opacity:.5}
+.m-weather-city-dialog .m-pill-button{margin-top:12px}.m-weather-city-dialog .m-weather-city-form .m-pill-button{margin-top:0}

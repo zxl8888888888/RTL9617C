@@ -18,6 +18,13 @@
 
 ---
 
+## r20c-b28 变更（2026-12-29）
+
+- **天气改为手动选择城市**：已删除 `ipwho.is` / `ipapi.co` 自动定位链路。未保存城市时天气卡显示“请选择城市”，不会请求天气；点击“选择城市”后输入城市名，从 Open-Meteo Geocoding 搜索结果中手动选择具体地点。
+- 城市选择保存到新增 UCI 配置 `/etc/config/myos_weather`（随包 conffiles 保留），天气缓存按经纬度校验并在更换城市时主动失效；旧自动定位缓存不会被错当成新城市的数据。
+- **无 Wi-Fi 版本**：继续使用 `has_wifi` 能力判定；PT1500-H01 / H10 不渲染无线网络卡片，“添加 / 隐藏卡片”的无线网络选项同步不列出，布局/拓扑/终端筛选也不再显示无线项。
+- `VERSION` 更新为 `r20c-b28`；主题 `luci-theme-m-os 1.2.3-r21`，静态资源缓存串 `20261229-r21`。
+
 ## r20b-b27 变更（2026-12-27）
 
 - 对照编译矩阵校验 r20a：7 个带 FXS 的机型均含 `rtl9617c-fxs-sip`（`fxs-sipd` 同一 md5）；3 个无电话口机型无 FXS 包；8 个 Wi-Fi 机型有 WiFi 包，PT1500-H01/H10 无 `wpad`/`rtw89`/`rtl9617c-wfo` 包；10 个机型均无旧 SIM/蜂窝包残留。
@@ -150,7 +157,7 @@
 | `校验语音包覆盖 (profiles.json)`（`openwrt-builder.yml` 编译后 step） | 断言 7 个带电话口机型的 `device_packages` 含完整 FXS+SIP 包（含 `rtl9617c-fxs-sip`）、3 个无电话口机型不带 FXS 包（单机型构建只验当前机型） |
 | `configs/rtl9617c.config` | RTL9617C 基准配置（公共套件 + 中文 LuCI + 附加插件组合） |
 | `diy-part1.sh` | 复制本地 m-os 包到 `package/`、克隆 OpenClash 到 `package/custom/`、追加 FTTR feeds；修正 `image/Makefile` 并按机型注入 FXS / FTTR 功能包 |
-| `VERSION` | 固件版本号唯一来源（当前 `r20b-b27`），workflow tag 与 `diy-part2.sh` 共同读取 |
+| `VERSION` | 固件版本号唯一来源（当前 `r20c-b28`），workflow tag 与 `diy-part2.sh` 共同读取 |
 | `diy-part2.sh` | 移除 bootstrap 依赖、映射 m-os 主题名、读取 `VERSION` 注入 `include/version.mk`、设置默认时区 `Asia/Shanghai`、校验 `files/www/iptv.m3u8` |
 | `files/www/iptv.m3u8` | 自定义 IPTV 直播列表，打包至固件 `/www/iptv.m3u8` |
 
@@ -164,7 +171,7 @@
 |---|---|
 | 时区 | 修改 `config_generate` 的 `set system.@system[-1].timezone/zonename` 为 **Asia/Shanghai (`CST-8`)** 并强制校验 |
 | IPTV 列表 | 校验并带入 `/www/iptv.m3u8` |
-| 固件版本号 | 从仓库根 `VERSION` 读取，由 `diy-part2.sh` 注入 `include/version.mk`（当前 `DISTRIB_RELEASE='r20b-b27'`，tag 也由该文件生成） |
+| 固件版本号 | 从仓库根 `VERSION` 读取，由 `diy-part2.sh` 注入 `include/version.mk`（当前 `DISTRIB_RELEASE='r20c-b28'`，tag 也由该文件生成） |
 | 默认 LAN / 主机名 | 保持上游默认（`192.168.1.1` / `OpenWrt`） |
 | CPU 默认频率 | 遵循上游首启脚本默认锁定 **1000 MHz**（稳定性优先，可在 LuCI 中按需调整 OPP 档位） |
 
