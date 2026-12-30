@@ -171,6 +171,8 @@ local function weather_saved_location()
     return {
         city = city,
         admin1 = weather_clean_text(cursor:get("myos_weather", "main", "admin1"), 80),
+        admin2 = weather_clean_text(cursor:get("myos_weather", "main", "admin2"), 80),
+        admin3 = weather_clean_text(cursor:get("myos_weather", "main", "admin3"), 80),
         country = weather_clean_text(cursor:get("myos_weather", "main", "country"), 80),
         latitude = latitude,
         longitude = longitude
@@ -189,7 +191,7 @@ function weather()
     -- A city change (or a pre-manual-selection cache with no coordinates)
     -- must not keep showing the old city's weather.
     if old and (tonumber(old.latitude) ~= place.latitude or tonumber(old.longitude) ~= place.longitude
-        or old.city ~= place.city) then
+        or old.city ~= place.city or old.admin2 ~= place.admin2 or old.admin3 ~= place.admin3) then
         old = nil
     end
     if not refresh and old and now - old.updated < 1800 then
@@ -213,6 +215,8 @@ function weather()
     local result = {
         city = place.city,
         admin1 = place.admin1,
+        admin2 = place.admin2,
+        admin3 = place.admin3,
         country = place.country,
         latitude = place.latitude,
         longitude = place.longitude,
@@ -244,6 +248,8 @@ local function weather_geocode(name)
             out[#out + 1] = {
                 name = city,
                 admin1 = weather_clean_text(r.admin1, 80),
+                admin2 = weather_clean_text(r.admin2, 80),
+                admin3 = weather_clean_text(r.admin3, 80),
                 country = weather_clean_text(r.country, 80),
                 latitude = latitude,
                 longitude = longitude,
@@ -288,7 +294,8 @@ function weather_city_search()
         if found then
             succeeded = succeeded + 1
             for _, r in ipairs(found) do
-                local key = string.format("%s|%s|%s|%.4f|%.4f", r.name, r.admin1, r.country, r.latitude, r.longitude)
+                local key = string.format("%s|%s|%s|%s|%s|%.4f|%.4f",
+                    r.name, r.admin1, r.admin2, r.admin3, r.country, r.latitude, r.longitude)
                 if not seen[key] then seen[key] = true; all[#all + 1] = r end
             end
         end
@@ -311,6 +318,8 @@ end
 function save_weather_city()
     local city = weather_clean_text(luci.http.formvalue("city"), 80)
     local admin1 = weather_clean_text(luci.http.formvalue("admin1"), 80)
+    local admin2 = weather_clean_text(luci.http.formvalue("admin2"), 80)
+    local admin3 = weather_clean_text(luci.http.formvalue("admin3"), 80)
     local country = weather_clean_text(luci.http.formvalue("country"), 80)
     local latitude = tonumber(luci.http.formvalue("latitude"))
     local longitude = tonumber(luci.http.formvalue("longitude"))
@@ -322,6 +331,8 @@ function save_weather_city()
     local cursor = require("luci.model.uci").cursor()
     local ok = cursor:set("myos_weather", "main", "city", city)
         and cursor:set("myos_weather", "main", "admin1", admin1)
+        and cursor:set("myos_weather", "main", "admin2", admin2)
+        and cursor:set("myos_weather", "main", "admin3", admin3)
         and cursor:set("myos_weather", "main", "country", country)
         and cursor:set("myos_weather", "main", "latitude", string.format("%.6f", latitude))
         and cursor:set("myos_weather", "main", "longitude", string.format("%.6f", longitude))
@@ -332,7 +343,8 @@ function save_weather_city()
     end
     -- Drop the old city's cached weather so the next request fetches the new city.
     require("luci.model.myos_liquid").save("weather", {})
-    output({city=city, admin1=admin1, country=country, latitude=latitude, longitude=longitude})
+    output({city=city, admin1=admin1, admin2=admin2, admin3=admin3,
+        country=country, latitude=latitude, longitude=longitude})
 end
 
 local theme_server = "https://mayebano.shop:8443/myos/"

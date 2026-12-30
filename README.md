@@ -18,6 +18,12 @@
 
 ---
 
+## r20e-b30 变更（2026-12-30）
+
+- 天气手动城市搜索补全三级行政区：保存并使用 Open-Meteo Geocoding 的 `admin2`（地级市）与 `admin3`（区/县），结果候选与侧栏天气按“省 · 市 · 区/县”的层级显示。实测 `珠海市` 返回 `广东 / 珠海市 / 香洲区`；旧缓存若缺行政字段会刷新。
+- 城市搜索弹窗显式居中，搜索表单改为居中纵向排列，输入框文字居中；桌面 1440px 与移动 390px 视口均验证。
+- 主题 `luci-theme-m-os 1.2.3-r23`，静态资源缓存串 `20261230-r23`；`VERSION` 更新为 `r20e-b30`。
+
 ## r20d-b29 变更（2026-12-29）
 
 - 修复天气城市搜索的中文后缀问题：原 `珠海` 只返回山东的村级“珠海”，找不到广东“珠海市”。现在一次搜索同时尝试 `珠海` 与 `珠海市`（有“市”则同时去掉），合并去重并按行政级别/人口排序；`北京市`→`北京` 这类反向也能找到。
@@ -163,7 +169,7 @@
 | `校验语音包覆盖 (profiles.json)`（`openwrt-builder.yml` 编译后 step） | 断言 7 个带电话口机型的 `device_packages` 含完整 FXS+SIP 包（含 `rtl9617c-fxs-sip`）、3 个无电话口机型不带 FXS 包（单机型构建只验当前机型） |
 | `configs/rtl9617c.config` | RTL9617C 基准配置（公共套件 + 中文 LuCI + 附加插件组合） |
 | `diy-part1.sh` | 复制本地 m-os 包到 `package/`、克隆 OpenClash 到 `package/custom/`、追加 FTTR feeds；修正 `image/Makefile` 并按机型注入 FXS / FTTR 功能包 |
-| `VERSION` | 固件版本号唯一来源（当前 `r20d-b29`），workflow tag 与 `diy-part2.sh` 共同读取 |
+| `VERSION` | 固件版本号唯一来源（当前 `r20e-b30`），workflow tag 与 `diy-part2.sh` 共同读取 |
 | `diy-part2.sh` | 移除 bootstrap 依赖、映射 m-os 主题名、读取 `VERSION` 注入 `include/version.mk`、设置默认时区 `Asia/Shanghai`、校验 `files/www/iptv.m3u8` |
 | `files/www/iptv.m3u8` | 自定义 IPTV 直播列表，打包至固件 `/www/iptv.m3u8` |
 
@@ -177,7 +183,7 @@
 |---|---|
 | 时区 | 修改 `config_generate` 的 `set system.@system[-1].timezone/zonename` 为 **Asia/Shanghai (`CST-8`)** 并强制校验 |
 | IPTV 列表 | 校验并带入 `/www/iptv.m3u8` |
-| 固件版本号 | 从仓库根 `VERSION` 读取，由 `diy-part2.sh` 注入 `include/version.mk`（当前 `DISTRIB_RELEASE='r20d-b29'`，tag 也由该文件生成） |
+| 固件版本号 | 从仓库根 `VERSION` 读取，由 `diy-part2.sh` 注入 `include/version.mk`（当前 `DISTRIB_RELEASE='r20e-b30'`，tag 也由该文件生成） |
 | 默认 LAN / 主机名 | 保持上游默认（`192.168.1.1` / `OpenWrt`） |
 | CPU 默认频率 | 遵循上游首启脚本默认锁定 **1000 MHz**（稳定性优先，可在 LuCI 中按需调整 OPP 档位） |
 

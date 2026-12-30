@@ -17,7 +17,7 @@
  };
  const num = (value, suffix) => value == null || !Number.isFinite(Number(value)) ? '--' : Math.round(Number(value)) + suffix;
  const pad = value => String(value).padStart(2, '0');
- const placeLabel = value => [...new Set([value?.city || value?.name, value?.admin1, value?.country].filter(Boolean))].join(' · ');
+ const placeLabel = value => [...new Set([value?.admin1, value?.admin2, value?.admin3, value?.city || value?.name, value?.country].filter(Boolean))].join(' · ');
  const lunarDay = day => {
   if (day <= 10) return '初' + ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'][day];
   if (day < 20) return '十' + ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'][day - 10];
@@ -50,6 +50,8 @@
    token: (window.L && window.L.env && window.L.env.token) || '',
    city: place.name || place.city || '',
    admin1: place.admin1 || '',
+   admin2: place.admin2 || '',
+   admin3: place.admin3 || '',
    country: place.country || '',
    latitude: String(place.latitude),
    longitude: String(place.longitude)
@@ -74,7 +76,7 @@
   dialog.setAttribute('aria-labelledby', 'm-weather-city-title');
   const title = node('h2', '', '选择天气城市');
   title.id = 'm-weather-city-title';
-  const hint = node('p', '', '输入城市名（如“珠海”或“珠海市”均可），手动选择具体地点。天气只使用你选的城市，不再自动定位。');
+  const hint = node('p', '', '输入城市名（如“珠海”或“珠海市”均可），选择后会定位到省、市、区/县三级行政区（数据可用时）。天气只使用你选的城市，不再自动定位。');
   const form = node('form', 'm-weather-city-form');
   const input = node('input', 'm-weather-city-input');
   input.type = 'search'; input.placeholder = '输入城市名，如：珠海 或 珠海市'; input.autocomplete = 'off';
