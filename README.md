@@ -18,6 +18,11 @@
 
 ---
 
+## r20g-b32 变更（2026-12-31）
+
+- 修复 r20f-b31 的行政区划省属 bug：普通地级市（如珠海市）打包时 `province` 误为空串，导致区县结果的 `admin1` 为空。重新生成 `china-districts.json` 并确认 335 城市/2840 区县全部有正确省属（珠海市 3 区 → 广东省；北京 16 区）。
+- 主题版本 `luci-theme-m-os 1.2.3-r25`，静态资源缓存串 `20261231-r25`，`VERSION=r20g-b32`。搜索/居中逻辑与 r20f-b31 相同。
+
 ## r20f-b31 变更（2026-12-31）
 
 - 城市搜索现在带完整三级行政区：内嵌 `china-districts.json`（335 个城市、2840 个区县及中心坐标，来源 DataV areas_v3），搜索 `北京` 列出 16 个区，搜索 `珠海` 列出香洲区、斗门区、金湾区全部 3 个区；输入 `香洲区`、`北京市朝阳区` 也可直达区县。
@@ -175,7 +180,7 @@
 | `校验语音包覆盖 (profiles.json)`（`openwrt-builder.yml` 编译后 step） | 断言 7 个带电话口机型的 `device_packages` 含完整 FXS+SIP 包（含 `rtl9617c-fxs-sip`）、3 个无电话口机型不带 FXS 包（单机型构建只验当前机型） |
 | `configs/rtl9617c.config` | RTL9617C 基准配置（公共套件 + 中文 LuCI + 附加插件组合） |
 | `diy-part1.sh` | 复制本地 m-os 包到 `package/`、克隆 OpenClash 到 `package/custom/`、追加 FTTR feeds；修正 `image/Makefile` 并按机型注入 FXS / FTTR 功能包 |
-| `VERSION` | 固件版本号唯一来源（当前 `r20f-b31`），workflow tag 与 `diy-part2.sh` 共同读取 |
+| `VERSION` | 固件版本号唯一来源（当前 `r20g-b32`），workflow tag 与 `diy-part2.sh` 共同读取 |
 | `diy-part2.sh` | 移除 bootstrap 依赖、映射 m-os 主题名、读取 `VERSION` 注入 `include/version.mk`、设置默认时区 `Asia/Shanghai`、校验 `files/www/iptv.m3u8` |
 | `files/www/iptv.m3u8` | 自定义 IPTV 直播列表，打包至固件 `/www/iptv.m3u8` |
 
@@ -189,7 +194,7 @@
 |---|---|
 | 时区 | 修改 `config_generate` 的 `set system.@system[-1].timezone/zonename` 为 **Asia/Shanghai (`CST-8`)** 并强制校验 |
 | IPTV 列表 | 校验并带入 `/www/iptv.m3u8` |
-| 固件版本号 | 从仓库根 `VERSION` 读取，由 `diy-part2.sh` 注入 `include/version.mk`（当前 `DISTRIB_RELEASE='r20f-b31'`，tag 也由该文件生成） |
+| 固件版本号 | 从仓库根 `VERSION` 读取，由 `diy-part2.sh` 注入 `include/version.mk`（当前 `DISTRIB_RELEASE='r20g-b32'`，tag 也由该文件生成） |
 | 默认 LAN / 主机名 | 保持上游默认（`192.168.1.1` / `OpenWrt`） |
 | CPU 默认频率 | 遵循上游首启脚本默认锁定 **1000 MHz**（稳定性优先，可在 LuCI 中按需调整 OPP 档位） |
 
