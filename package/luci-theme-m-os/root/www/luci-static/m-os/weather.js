@@ -76,10 +76,10 @@
   dialog.setAttribute('aria-labelledby', 'm-weather-city-title');
   const title = node('h2', '', '选择天气城市');
   title.id = 'm-weather-city-title';
-  const hint = node('p', '', '输入城市名（如“珠海”或“珠海市”均可），选择后会定位到省、市、区/县三级行政区（数据可用时）。天气只使用你选的城市，不再自动定位。');
+  const hint = node('p', '', '输入城市名（如“北京”或“珠海市”），会列出其全部区/县供选择；也可直接输入区县名（如“香洲区”）。天气只使用你选的地点，不再自动定位。');
   const form = node('form', 'm-weather-city-form');
   const input = node('input', 'm-weather-city-input');
-  input.type = 'search'; input.placeholder = '输入城市名，如：珠海 或 珠海市'; input.autocomplete = 'off';
+  input.type = 'search'; input.placeholder = '输入城市或区县名，如：北京、珠海市'; input.autocomplete = 'off';
   input.setAttribute('aria-label', '城市名');
   const search = node('button', 'm-pill-button', '搜索'); search.type = 'submit';
   form.append(input, search);

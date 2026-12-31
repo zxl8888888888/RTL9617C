@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-theme-m-os
 PKG_VERSION:=1.2.3
-PKG_RELEASE:=23
+PKG_RELEASE:=24
 PKG_LICENSE:=Apache-2.0
 PKGARCH:=all
 
@@ -64,6 +64,7 @@ define Package/luci-theme-m-os/install
 	$(INSTALL_DATA) ./root/usr/share/rpcd/acl.d/myos-sampling.json $(1)/usr/share/rpcd/acl.d/
 	$(INSTALL_DIR) $(1)/usr/share/m-os
 	$(INSTALL_DATA) ./root/usr/share/m-os/update-ca.pem $(1)/usr/share/m-os/update-ca.pem
+	$(INSTALL_DATA) ./root/usr/share/m-os/china-districts.json $(1)/usr/share/m-os/china-districts.json
 	$(INSTALL_DIR) $(1)/etc/uci-defaults
 	$(INSTALL_BIN) ./root/etc/uci-defaults/98-prune-themes $(1)/etc/uci-defaults/
 	$(INSTALL_BIN) ./root/etc/uci-defaults/99-m-os $(1)/etc/uci-defaults/

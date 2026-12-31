@@ -262,6 +262,7 @@ local function weather_geocode(name)
 end
 
 local function weather_place_rank(place)
+    if type(place.admin_rank) == "number" then return place.admin_rank end
     local code = tostring(place.feature_code or "")
     if code == "PPLC" then return 1 end
     if code == "PPLA" then return 2 end
@@ -270,6 +271,59 @@ local function weather_place_rank(place)
     if code == "PPLA4" then return 5 end
     if code == "PPL" then return 6 end
     return 7
+end
+
+local weather_division_cache
+
+local function weather_division_cities()
+    if weather_division_cache then return weather_division_cache end
+    local fs = require "nixio.fs"
+    local raw = fs.readfile("/usr/share/m-os/china-districts.json")
+    local data = raw and require("luci.jsonc").parse(raw)
+    if type(data) ~= "table" or type(data.cities) ~= "table" then
+        weather_division_cache = {}
+        return weather_division_cache
+    end
+    weather_division_cache = data.cities
+    return weather_division_cache
+end
+
+-- Expand a city query (北京/北京市/珠海/珠海市) to all of its county-level
+-- districts. Also accept a district name (香洲区) or 北京市朝阳区 as a shortcut.
+-- Coordinates come from the bundled DataV areas_v3 boundary centres, so the
+-- district list does not depend on a second network request.
+local function weather_division_candidates(query)
+    local out = {}
+    for _, city in ipairs(weather_division_cities()) do
+        local districts = city.districts or {}
+        local short = city.short or ""
+        local cityname = city.name or ""
+        local whole = query == cityname or (short ~= "" and query == short)
+        for i, district in ipairs(districts) do
+            local dname = district.name or ""
+            if whole or query == dname or query == short .. dname or query == cityname .. dname then
+                local latitude, longitude = tonumber(district.lat), tonumber(district.lon)
+                if dname ~= "" and latitude and longitude
+                    and latitude >= -90 and latitude <= 90
+                    and longitude >= -180 and longitude <= 180 then
+                    out[#out + 1] = {
+                        name = dname,
+                        admin1 = city.province,
+                        admin2 = cityname,
+                        admin3 = dname,
+                        country = "中国",
+                        latitude = latitude,
+                        longitude = longitude,
+                        feature_code = "",
+                        population = 0,
+                        admin_rank = 0,
+                        district_order = i
+                    }
+                end
+            end
+        end
+    end
+    return out
 end
 
 function weather_city_search()
@@ -289,6 +343,11 @@ function weather_city_search()
         names[#names + 1] = query .. shi
     end
     local all, seen, succeeded = {}, {}, 0
+    for _, r in ipairs(weather_division_candidates(query)) do
+        local key = string.format("%s|%s|%s|%s|%s|%.4f|%.4f",
+            r.name, r.admin1, r.admin2, r.admin3, r.country, r.latitude, r.longitude)
+        if not seen[key] then seen[key] = true; all[#all + 1] = r end
+    end
     for _, name in ipairs(names) do
         local found = weather_geocode(name)
         if found then
@@ -300,18 +359,20 @@ function weather_city_search()
             end
         end
     end
-    if succeeded == 0 then
+    if succeeded == 0 and #all == 0 then
         luci.http.status(502, "City search failed")
         return output({error="城市搜索失败，请检查网络后重试"})
     end
     table.sort(all, function(a, b)
         local ra, rb = weather_place_rank(a), weather_place_rank(b)
         if ra ~= rb then return ra < rb end
+        local oa, ob = tonumber(a.district_order), tonumber(b.district_order)
+        if oa and ob and oa ~= ob then return oa < ob end
         if a.population ~= b.population then return a.population > b.population end
         return a.name < b.name
     end)
     local results = {}
-    for i = 1, math.min(#all, 12) do results[i] = all[i] end
+    for i = 1, math.min(#all, 64) do results[i] = all[i] end
     output({results=results})
 end
 
