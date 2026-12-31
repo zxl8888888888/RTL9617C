@@ -7,7 +7,7 @@
  if (!base) return;
  const REFRESH = 30 * 60 * 1000;
  const RETRY = 5 * 60 * 1000;
- let data = null, error = null, busy = false, timer = null, clockTimer = null, needCity = false, cityDialog = null;
+ let data = null, error = null, busy = false, timer = null, clockTimer = null, needsCity = false, pendingRefresh = false, cityPicker = null;
 
  const node = (tag, cls, text) => {
   const element = document.createElement(tag);
@@ -17,7 +17,6 @@
  };
  const num = (value, suffix) => value == null || !Number.isFinite(Number(value)) ? '--' : Math.round(Number(value)) + suffix;
  const pad = value => String(value).padStart(2, '0');
- const placeLabel = value => [...new Set([value?.admin1, value?.admin2, value?.admin3, value?.city || value?.name, value?.country].filter(Boolean))].join(' · ');
  const lunarDay = day => {
   if (day <= 10) return '初' + ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'][day];
   if (day < 20) return '十' + ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'][day - 10];
@@ -44,131 +43,157 @@
    node('div', 'm-sidebar-clock-meta', weekday + ' · ' + lunarDate(now)));
  };
 
- const saveCity = async (place, status) => {
-  status.textContent = '正在保存…';
-  const body = new URLSearchParams({
-   token: (window.L && window.L.env && window.L.env.token) || '',
-   city: place.name || place.city || '',
-   admin1: place.admin1 || '',
-   admin2: place.admin2 || '',
-   admin3: place.admin3 || '',
-   country: place.country || '',
-   latitude: String(place.latitude),
-   longitude: String(place.longitude)
-  });
-  const response = await fetch(base + '/weather_city', {
-   method: 'POST',
-   headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
-   body: body.toString()
-  });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok || !result.city) throw new Error(result.error || '保存城市失败');
-  needCity = false; data = null; error = null;
-  if (cityDialog) cityDialog.close();
-  render();
-  load(true);
+ const csrfToken = () => (window.L && window.L.env && window.L.env.token) || '';
+ const cityLabel = item => {
+  const values = [item && (item.province || item.region), item && item.city, item && item.district];
+  const seen = new Set();
+  return values.filter(value => {
+   if (!value || seen.has(value)) return false;
+   seen.add(value);
+   return true;
+  }).join(' · ');
  };
 
- const openCityDialog = () => {
-  if (cityDialog) { cityDialog.close(); return; }
-  const dialog = node('dialog', 'm-client-dialog m-weather-city-dialog');
-  cityDialog = dialog;
+ const createCityPicker = () => {
+  const dialog = node('dialog', 'm-client-dialog m-weather-dialog');
   dialog.setAttribute('aria-labelledby', 'm-weather-city-title');
+  const heading = node('div', 'm-background-heading');
   const title = node('h2', '', '选择天气城市');
   title.id = 'm-weather-city-title';
-  const hint = node('p', '', '输入城市名（如“北京”或“珠海市”），会列出其全部区/县供选择；也可直接输入区县名（如“香洲区”）。天气只使用你选的地点，不再自动定位。');
-  const form = node('form', 'm-weather-city-form');
-  const input = node('input', 'm-weather-city-input');
-  input.type = 'search'; input.placeholder = '输入城市或区县名，如：北京、珠海市'; input.autocomplete = 'off';
-  input.setAttribute('aria-label', '城市名');
-  const search = node('button', 'm-pill-button', '搜索'); search.type = 'submit';
+  const close = node('button', 'm-weather-dialog-close', '关闭');
+  close.type = 'button';
+  close.addEventListener('click', () => dialog.close());
+  heading.append(title, close);
+  const hint = node('p', 'm-weather-dialog-hint', '输入城市或区县名称，从省 / 市 / 区县结果中选择。');
+  const form = node('form', 'm-weather-search-form');
+  const input = node('input', 'm-weather-search-input');
+  input.type = 'search';
+  input.placeholder = '城市或区县，如：珠海、香洲';
+  input.autocomplete = 'off';
+  input.maxLength = 64;
+  input.setAttribute('aria-label', '城市名称');
+  const search = node('button', 'm-weather-search-button', '搜索');
+  search.type = 'submit';
   form.append(input, search);
-  const status = node('p', 'm-weather-city-status', ''); status.setAttribute('role', 'status');
-  const list = node('div', 'm-weather-city-results');
-  const close = node('button', 'm-pill-button', '关闭'); close.type = 'button'; close.addEventListener('click', () => dialog.close());
-  dialog.append(title, hint, form, status, list, close);
-  document.body.append(dialog);
-  dialog.addEventListener('close', () => { if (cityDialog === dialog) cityDialog = null; dialog.remove(); });
-  let searchSeq = 0;
-  form.addEventListener('submit', async event => {
-   event.preventDefault();
-   const query = input.value.trim();
-   if (!query) { status.textContent = '请输入城市名'; input.focus(); return; }
-   const seq = ++searchSeq;
+  const status = node('div', 'm-weather-search-status');
+  status.setAttribute('role', 'status');
+  const results = node('div', 'm-weather-results');
+  dialog.append(heading, hint, form, status, results);
+
+  const doSearch = async () => {
+   const q = input.value.trim();
+   if (!q) { status.textContent = '请输入城市或区县名'; results.replaceChildren(); return; }
+   if (search.disabled) return;
    search.disabled = true;
    status.textContent = '正在搜索…';
-   list.replaceChildren();
+   results.replaceChildren();
    try {
-    const response = await fetch(base + '/weather_city_search?q=' + encodeURIComponent(query), { cache: 'no-store', headers: { Accept: 'application/json' } });
-    const result = await response.json().catch(() => ({}));
-    if (seq !== searchSeq) return;
-    if (!response.ok || result.error) throw new Error(result.error || '城市搜索失败');
-    const results = Array.isArray(result.results) ? result.results : [];
-    if (!results.length) { status.textContent = '未找到匹配城市，换个关键词试试'; return; }
-    status.textContent = '请选择具体地点：';
-    list.replaceChildren(...results.map(place => {
-     const option = node('button', 'm-weather-city-result', placeLabel(place));
-     option.type = 'button';
-     option.addEventListener('click', async () => {
-      list.querySelectorAll('button').forEach(button => button.disabled = true);
+    const response = await fetch(base + '/weather_search?q=' + encodeURIComponent(q), { cache: 'no-store', headers: { Accept: 'application/json' } });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || payload.error) throw new Error(payload.error || ('HTTP ' + response.status));
+    const list = Array.isArray(payload && payload.results) ? payload.results : [];
+    if (!list.length) { status.textContent = '未找到匹配的城市或区县，请换个关键词'; return; }
+    const total = Number(payload.total) || list.length;
+    status.textContent = total > list.length
+      ? '匹配 ' + total + ' 个，显示前 ' + list.length + ' 个，请输入更具体的城市或区县'
+      : '找到 ' + total + ' 个结果';
+    list.forEach(item => {
+     const result = node('button', 'm-weather-result');
+     result.type = 'button';
+     result.textContent = item.label || [item.province || item.region, item.city || item.name, item.district].filter(Boolean).join(' · ');
+     result.addEventListener('click', async () => {
+      results.querySelectorAll('button').forEach(button => button.disabled = true);
+      status.textContent = '正在保存…';
       try {
-       await saveCity(place, status);
+       const params = new URLSearchParams();
+       params.set('token', csrfToken());
+       params.set('province', item.province || item.region || '');
+       params.set('city', item.city || item.name || '');
+       params.set('district', item.district || item.name || '');
+       params.set('country', item.country || '中国');
+       params.set('adcode', item.adcode || '');
+       params.set('latitude', String(item.latitude));
+       params.set('longitude', String(item.longitude));
+       const saved = await fetch(base + '/weather_city', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+        body: params.toString()
+       });
+       const resultData = await saved.json().catch(() => ({}));
+       if (!saved.ok || !resultData.ok) throw new Error(resultData.error || '保存城市失败');
+       dialog.close();
+       data = null; error = null; needsCity = false;
+       load(true);
       } catch (failure) {
-       status.textContent = failure.message || '保存城市失败';
-       list.querySelectorAll('button').forEach(button => button.disabled = false);
+       status.textContent = failure.message || '保存失败';
+       results.querySelectorAll('button').forEach(button => button.disabled = false);
       }
      });
-     return option;
-    }));
+     results.append(result);
+    });
    } catch (failure) {
-    if (seq === searchSeq) status.textContent = failure.message || '城市搜索失败';
+    status.textContent = '搜索失败：' + (failure.message || '网络错误');
    } finally {
     search.disabled = false;
    }
-  });
-  dialog.showModal();
-  input.focus();
+  };
+  form.addEventListener('submit', event => { event.preventDefault(); doSearch(); });
+  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+  document.body.append(dialog);
+  return { dialog, input, status, results };
+ };
+
+ const openCityPicker = () => {
+  if (!cityPicker) cityPicker = createCityPicker();
+  cityPicker.status.textContent = '';
+  cityPicker.results.replaceChildren();
+  if (typeof cityPicker.dialog.showModal === 'function') {
+   if (!cityPicker.dialog.open) cityPicker.dialog.showModal();
+  } else {
+   cityPicker.dialog.setAttribute('open', '');
+  }
+  setTimeout(() => cityPicker.input && cityPicker.input.focus(), 0);
  };
 
  const render = () => {
   renderClock();
   host.replaceChildren();
   const card = node('section', 'm-sidebar-weather-card');
-  card.title = '点击刷新天气';
+  if (!needsCity) card.title = '点击刷新天气';
   const head = node('div', 'm-sidebar-weather-head');
   head.append(node('span', 'm-sidebar-weather-title', '天气'));
-  const actions = node('div', 'm-weather-actions');
-  const cityButton = node('button', 'm-weather-refresh', '选择城市');
-  cityButton.type = 'button';
-  cityButton.setAttribute('aria-label', '手动选择天气城市');
-  cityButton.addEventListener('click', event => { event.stopPropagation(); openCityDialog(); });
-  const button = node('button', 'm-weather-refresh', '刷新');
-  button.type = 'button';
-  button.setAttribute('aria-label', '刷新天气');
-  button.addEventListener('click', event => { event.stopPropagation(); load(true); });
-  actions.append(cityButton, button);
-  head.append(actions);
+  if (!needsCity) {
+   const button = node('button', 'm-weather-refresh', '刷新');
+   button.type = 'button';
+   button.setAttribute('aria-label', '刷新天气');
+   button.addEventListener('click', event => { event.stopPropagation(); load(true); });
+   head.append(button);
+  }
   card.append(head);
-  if (!data) {
-   if (needCity) {
-    card.append(node('div', 'm-sidebar-weather-empty', '请选择城市查看天气'));
-    const pick = node('button', 'm-pill-button m-weather-pick', '选择城市');
-    pick.type = 'button';
-    pick.addEventListener('click', event => { event.stopPropagation(); openCityDialog(); });
-    card.append(pick);
-   } else {
-    card.append(node('div', 'm-sidebar-weather-empty', error ? '天气暂不可用，5 分钟后重试' : '正在获取天气…'));
-   }
+  if (needsCity) {
+   card.append(node('div', 'm-sidebar-weather-empty', '未选择城市'));
+   const select = node('button', 'm-weather-city-select', '选择城市');
+   select.type = 'button';
+   select.setAttribute('aria-label', '选择天气城市');
+   select.addEventListener('click', event => { event.stopPropagation(); openCityPicker(); });
+   card.append(select);
+  } else if (!data) {
+   card.append(node('div', 'm-sidebar-weather-empty', error ? '天气暂不可用，5 分钟后重试' : '正在获取天气…'));
   } else {
    const main = node('div', 'm-sidebar-weather-main');
    main.append(node('strong', '', num(data.temperature, '°')), node('span', 'm-sidebar-weather-condition', data.weather || '天气未知'));
+   const city = node('button', 'm-sidebar-weather-city m-weather-city');
+   city.type = 'button';
+   city.title = '更换天气城市';
+   city.append(document.createTextNode(cityLabel(data) || '未知地区'));
+   city.append(node('span', 'm-weather-city-change', '更换'));
+   city.addEventListener('click', event => { event.stopPropagation(); openCityPicker(); });
    const when = data.updated ? new Date(data.updated * 1000).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) : '--:--';
-   card.append(main,
-    node('div', 'm-sidebar-weather-city', placeLabel(data) || '未知地区'),
+   card.append(main, city,
     node('div', 'm-sidebar-weather-meta', '湿度 ' + num(data.humidity, '%') + ' · 高 ' + num(data.high, '°') + ' / 低 ' + num(data.low, '°')),
     node('small', 'm-sidebar-weather-updated', '更新 ' + when + (error ? ' · 重试中' : '')));
   }
-  card.addEventListener('click', () => load(true));
+  if (!needsCity) card.addEventListener('click', () => load(true));
   host.replaceChildren(clock, card);
  };
 
@@ -178,7 +203,10 @@
  };
 
  const load = manual => {
-  if (busy) return;
+  if (busy) {
+   if (manual) pendingRefresh = true;
+   return;
+  }
   busy = true;
   clearTimeout(timer);
   fetch(base + '/weather' + (manual ? '?refresh=1' : ''), { cache: 'no-store', headers: { Accept: 'application/json' } })
@@ -186,29 +214,37 @@
     if (!response.ok) throw new Error('HTTP ' + response.status);
     return response.json();
    }).then(payload => {
-    if (payload && payload.need_city) {
-     needCity = true; data = null; error = null;
+    if (payload && payload.needs_city) {
+     needsCity = true;
+     data = null;
+     error = payload.error || '请选择天气城市';
     } else if (payload && payload.error) {
+     needsCity = false;
      error = payload.error;
      if (payload.city || payload.temperature != null) data = payload;
     } else {
+     needsCity = false;
      data = payload || null;
      error = null;
-     needCity = false;
     }
    }).catch(failure => {
+    needsCity = false;
     error = failure.message || '获取失败';
    }).finally(() => {
     busy = false;
     render();
-    if (needCity) clearTimeout(timer); else schedule(error ? RETRY : REFRESH);
+    if (pendingRefresh) {
+     pendingRefresh = false;
+     load(true);
+     return;
+    }
+    if (!needsCity) schedule(error ? RETRY : REFRESH);
    });
  };
 
  window.addEventListener('pagehide', () => {
   clearTimeout(timer);
   clearInterval(clockTimer);
-  if (cityDialog) cityDialog.close();
  }, { once: true });
  renderClock();
  render();

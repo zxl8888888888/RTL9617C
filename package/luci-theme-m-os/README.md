@@ -1,14 +1,22 @@
 # m-os
 
-m-os（**luci-theme-m-os**）是面向 RTL9617C / OpenWrt LuCI ucode 的通用主题，当前包版本为 **1.2.3-r25**（`PKG_VERSION:=1.2.3`，`PKG_RELEASE:=25`，2026-12-31）。主题只提供界面、只读状态展示与自身缓存；不修改系统网络、拨号或 SIM 配置。
+m-os（**luci-theme-m-os**）是面向 RTL9617C / OpenWrt LuCI ucode 的通用主题，当前包版本为 **1.2.3-r26**（`PKG_VERSION:=1.2.3`，`PKG_RELEASE:=26`，2026-12-31）。主题只提供界面、只读状态展示与自身缓存；不修改系统网络、拨号或 SIM 配置。
 
 ## 当前能力
 
 - LuCI ucode 主题：m-os 品牌、透明材质、侧栏搜索、移动端导航、布局卡片、深浅外观及减少动态 / 减少透明度偏好。
 - 首页：CPU / 内存 / 温度 / 存储、端口、WAN、终端、无线、PON / FXS 状态、流量曲线与主题更新检查。
-- 侧栏时钟 / 公历农历、天气卡片（Open-Meteo，**手动选择城市**，30 分钟刷新，可手动刷新）。
+- 侧栏时钟 / 公历农历、天气卡片（Open-Meteo，**内置中国行政区数据，手动选到省 / 市 / 区县**，30 分钟刷新，可手动刷新）。
 - 仅安装一个主题包；不启用 7Dollar 等其他主题。主题缺省选择 / 清理由 `98-prune-themes`、`99-m-os` 负责。
 - 随包静态资源只有顶层 `*.css`、`*.js`、`*.png`；不再映射缺失的 `products/*.png` 或 `media/*.mp4`。
+
+## 1.2.3-r26（2026-12-31）
+
+- 移除 r20g-b32 的自定义城市搜索：删除 `china-districts.json`、`weather_city_search`、`weather_geocode` / `weather_place_rank` 等 r20d–g 搜索代码和 `/etc/config/myos_weather`。
+- 完全改用 **zwrt 仓库 v4.9 天气实现**：内置 `china_admin_divisions.json`（34 省级 / 365 地级 / 2907 县级，3306 条，MIT；路径 `/etc/myos-weather/`），`/admin/myos/weather_search` 仅按本地省/市/区县数据匹配，最多返回 40 条并带 `total`。
+- 天气选择保存到 `luci.main.weather_city/region/district/country/adcode/lat/lon`，必须选到区县级；旧市级/未带 `weather_district` 的记录会被忽略并提示重新选择。侧栏显示 `省 · 市 · 区县`。
+- 采用 zwrt 的 `weather.js`（选择城市弹框、区县搜索、更换城市按钮、错误/刷新状态）与对应 CSS；保留本主题既有的 root-only 安全缓存，不退回 `/tmp/myos-weather-cache.json`。
+- 静态资源缓存串升至 `20261231-r26`。
 
 ## 1.2.3-r25（2026-12-31）
 

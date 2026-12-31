@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-theme-m-os
 PKG_VERSION:=1.2.3
-PKG_RELEASE:=25
+PKG_RELEASE:=26
 PKG_LICENSE:=Apache-2.0
 PKGARCH:=all
 
@@ -27,7 +27,6 @@ endef
 
 define Package/luci-theme-m-os/conffiles
 /etc/config/myos_ping
-/etc/config/myos_weather
 endef
 
 define Package/luci-theme-m-os/postinst
@@ -58,13 +57,14 @@ define Package/luci-theme-m-os/install
 	$(INSTALL_BIN) ./root/etc/init.d/myos-history $(1)/etc/init.d/
 	$(INSTALL_DIR) $(1)/etc/config
 	$(INSTALL_DATA) ./root/etc/config/myos_ping $(1)/etc/config/
-	$(INSTALL_DATA) ./root/etc/config/myos_weather $(1)/etc/config/
 	$(INSTALL_DIR) $(1)/usr/libexec/rpcd $(1)/usr/share/rpcd/acl.d
 	$(INSTALL_BIN) ./root/usr/libexec/rpcd/myos-sampling $(1)/usr/libexec/rpcd/
 	$(INSTALL_DATA) ./root/usr/share/rpcd/acl.d/myos-sampling.json $(1)/usr/share/rpcd/acl.d/
 	$(INSTALL_DIR) $(1)/usr/share/m-os
 	$(INSTALL_DATA) ./root/usr/share/m-os/update-ca.pem $(1)/usr/share/m-os/update-ca.pem
-	$(INSTALL_DATA) ./root/usr/share/m-os/china-districts.json $(1)/usr/share/m-os/china-districts.json
+	$(INSTALL_DIR) $(1)/etc/myos-weather
+	$(INSTALL_DATA) ./root/etc/myos-weather/china_admin_divisions.json $(1)/etc/myos-weather/china_admin_divisions.json
+	$(INSTALL_DATA) ./root/etc/myos-weather/LICENSE $(1)/etc/myos-weather/LICENSE
 	$(INSTALL_DIR) $(1)/etc/uci-defaults
 	$(INSTALL_BIN) ./root/etc/uci-defaults/98-prune-themes $(1)/etc/uci-defaults/
 	$(INSTALL_BIN) ./root/etc/uci-defaults/99-m-os $(1)/etc/uci-defaults/

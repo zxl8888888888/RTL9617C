@@ -14,7 +14,7 @@ function index()
     entry({"admin", "myos", "theme_install"}, post("theme_install")).leaf = true
     entry({"admin", "myos", "theme_install_status"}, call("theme_install_status")).leaf = true
     entry({"admin", "myos", "weather"}, call("weather")).leaf = true
-    entry({"admin", "myos", "weather_city_search"}, call("weather_city_search")).leaf = true
+    entry({"admin", "myos", "weather_search"}, call("weather_search")).leaf = true
     entry({"admin", "myos", "weather_city"}, post("save_weather_city")).leaf = true
 end
 
@@ -137,89 +137,228 @@ local function weather_read_cache()
     return nil
 end
 
-local function weather_clean_text(value, limit)
-    local text = type(value) == "string" and value or ""
-    -- Filter ASCII control bytes only. A [%c] class can eat UTF-8 bytes such as
-    -- the 0xC2..0x9F continuation range and corrupt Chinese city names.
-    text = text:gsub(".", function(ch)
-        local byte = string.byte(ch)
-        if byte < 32 or byte == 127 then return "" end
-        return ch
-    end)
-    text = text:gsub("^%s+", ""):gsub("%s+$", "")
-    if limit and #text > limit then text = text:sub(1, limit) end
-    return text
-end
-
-local function weather_urlencode(value)
-    return (tostring(value or ""):gsub("[^A-Za-z0-9_%.~-]", function(ch)
-        return string.format("%%%02X", string.byte(ch))
-    end))
-end
-
--- Manual city selection is the only source of weather coordinates. Never use
--- IP geolocation: a router behind a VPN/upstream NAT is usually reported wrong.
-local function weather_saved_location()
+local function weather_settings()
     local cursor = require("luci.model.uci").cursor()
-    local city = weather_clean_text(cursor:get("myos_weather", "main", "city"), 80)
-    local latitude = tonumber(cursor:get("myos_weather", "main", "latitude"))
-    local longitude = tonumber(cursor:get("myos_weather", "main", "longitude"))
-    if city == "" or not latitude or not longitude
-        or latitude < -90 or latitude > 90 or longitude < -180 or longitude > 180 then
+    local city = cursor:get("luci", "main", "weather_city") or ""
+    local region = cursor:get("luci", "main", "weather_region") or ""
+    local district = cursor:get("luci", "main", "weather_district") or ""
+    local country = cursor:get("luci", "main", "weather_country") or ""
+    local adcode = cursor:get("luci", "main", "weather_adcode") or ""
+    local latitude = tonumber(cursor:get("luci", "main", "weather_lat"))
+    local longitude = tonumber(cursor:get("luci", "main", "weather_lon"))
+    -- v4.9 requires a complete province/city/district selection. Older
+    -- city-level values (including legacy IP-located ones) are ignored and
+    -- must be selected again manually from the district list.
+    if city == "" or region == "" or district == "" or
+       not latitude or not longitude or
+       latitude < -90 or latitude > 90 or longitude < -180 or longitude > 180 then
         return nil
     end
-    return {
-        city = city,
-        admin1 = weather_clean_text(cursor:get("myos_weather", "main", "admin1"), 80),
-        admin2 = weather_clean_text(cursor:get("myos_weather", "main", "admin2"), 80),
-        admin3 = weather_clean_text(cursor:get("myos_weather", "main", "admin3"), 80),
-        country = weather_clean_text(cursor:get("myos_weather", "main", "country"), 80),
-        latitude = latitude,
-        longitude = longitude
-    }
+    return {city=city, region=region, district=district, country=country,
+            adcode=adcode, latitude=latitude, longitude=longitude}
+end
+
+local weather_admin_file = "/etc/myos-weather/china_admin_divisions.json"
+local weather_admin_suffixes = {
+    "特别行政区", "自治区", "自治州", "自治县", "自治旗",
+    "地区", "省", "市", "区", "县", "盟", "旗"
+}
+
+local function admin_strip_end(value)
+    value = (value or ""):match("^%s*(.-)%s*$") or ""
+    for _, suffix in ipairs(weather_admin_suffixes) do
+        local length = #suffix
+        if #value > length and value:sub(-length) == suffix then
+            return value:sub(1, -length - 1)
+        end
+    end
+    return value
+end
+
+local function admin_strip_any(value)
+    value = (value or ""):gsub("%s+", "")
+    for _, suffix in ipairs(weather_admin_suffixes) do
+        value = value:gsub(suffix, "")
+    end
+    return value
+end
+
+local function admin_label(province, city, district)
+    local seen, parts = {}, {}
+    for _, value in ipairs({province, city, district}) do
+        value = (value or ""):match("^%s*(.-)%s*$") or ""
+        if value ~= "" and not seen[value] then
+            seen[value] = true
+            parts[#parts + 1] = value
+        end
+    end
+    return table.concat(parts, " · ")
+end
+
+local function admin_match_score(q_end, q_all, province_key, city_key, district_key, haystack, haystack_all)
+    local best
+    if q_end ~= "" then
+        if district_key == q_end then best = 1
+        elseif city_key == q_end then best = 2
+        elseif province_key == q_end then best = 3
+        elseif haystack:find(q_end, 1, true) then best = 4
+        end
+    end
+    if q_all and q_all ~= "" then
+        local score
+        if district_key == q_all then score = 1
+        elseif city_key == q_all then score = 2
+        elseif province_key == q_all then score = 3
+        elseif haystack:find(q_all, 1, true) then score = 4
+        elseif haystack_all:find(q_all, 1, true) then score = 5
+        end
+        if score and (not best or score < best) then best = score end
+    end
+    return best
+end
+
+local function weather_admin_data()
+    local fs, json = require "nixio.fs", require "luci.jsonc"
+    if not fs.access(weather_admin_file) then return nil end
+    local body = fs.readfile(weather_admin_file)
+    if not body then return nil end
+    local data = json.parse(body)
+    if type(data) ~= "table" then return nil end
+    return data
+end
+
+function weather_search()
+    local raw = (luci.http.formvalue("q") or ""):match("^%s*(.-)%s*$") or ""
+    if raw == "" or #raw > 128 then
+        return output({results={}, total=0})
+    end
+    local query = raw:gsub("%s+", "")
+    local q_end = admin_strip_end(query)
+    local q_all = admin_strip_any(query)
+    if q_all == q_end or #q_all < 6 then q_all = nil end
+    local data = weather_admin_data()
+    if not data then
+        return output({results={}, total=0, error="本地行政区数据缺失"})
+    end
+    local results = {}
+    for _, item in ipairs(data) do
+        if type(item) == "table" and item.level == "district" and item.name then
+            local province = tostring(item.provinceName or "")
+            local city = tostring(item.cityName or "")
+            local district = tostring(item.name)
+            local latitude, longitude = tonumber(item.lat), tonumber(item.lng)
+            if province ~= "" and city ~= "" and district ~= "" and
+               latitude and longitude and latitude >= -90 and latitude <= 90 and
+               longitude >= -180 and longitude <= 180 then
+                local province_key = admin_strip_end(province)
+                local city_key = admin_strip_end(city)
+                local district_key = admin_strip_end(district)
+                local haystack = province_key .. city_key .. district_key
+                local haystack_all = q_all and admin_strip_any(province .. city .. district) or ""
+                local score = admin_match_score(q_end, q_all, province_key, city_key,
+                    district_key, haystack, haystack_all)
+                if score then
+                    results[#results + 1] = {
+                        score = score,
+                        adcode = tostring(item.adcode or ""),
+                        name = district,
+                        province = province,
+                        city = city,
+                        district = district,
+                        country = "中国",
+                        label = admin_label(province, city, district),
+                        latitude = latitude,
+                        longitude = longitude
+                    }
+                end
+            end
+        end
+    end
+    table.sort(results, function(a, b)
+        if a.score ~= b.score then return a.score < b.score end
+        if a.adcode ~= b.adcode then return a.adcode < b.adcode end
+        return a.label < b.label
+    end)
+    local total = #results
+    local limit = 40
+    if total > limit then
+        for index = total, limit + 1, -1 do results[index] = nil end
+    end
+    output({results=results, total=total, limit=limit})
+end
+
+function save_weather_city()
+    local province = (luci.http.formvalue("province") or ""):match("^%s*(.-)%s*$") or ""
+    local city = (luci.http.formvalue("city") or ""):match("^%s*(.-)%s*$") or ""
+    local district = (luci.http.formvalue("district") or ""):match("^%s*(.-)%s*$") or ""
+    local country = (luci.http.formvalue("country") or ""):match("^%s*(.-)%s*$") or ""
+    local adcode = (luci.http.formvalue("adcode") or ""):match("^%s*(.-)%s*$") or ""
+    local latitude = tonumber(luci.http.formvalue("latitude"))
+    local longitude = tonumber(luci.http.formvalue("longitude"))
+    if province == "" or city == "" or district == "" or
+       #province > 80 or #city > 80 or #district > 80 or #country > 80 or
+       #adcode > 12 or (adcode ~= "" and not adcode:match("^%d+$")) or
+       not latitude or not longitude or latitude < -90 or latitude > 90 or
+       longitude < -180 or longitude > 180 then
+        luci.http.status(400, "Invalid weather city")
+        return output({error="请选择完整的省/市/区县"})
+    end
+    local cursor = require("luci.model.uci").cursor()
+    cursor:set("luci", "main", "weather_city", city)
+    cursor:set("luci", "main", "weather_region", province)
+    cursor:set("luci", "main", "weather_district", district)
+    cursor:set("luci", "main", "weather_country", country)
+    cursor:set("luci", "main", "weather_adcode", adcode)
+    cursor:set("luci", "main", "weather_lat", string.format("%.6f", latitude))
+    cursor:set("luci", "main", "weather_lon", string.format("%.6f", longitude))
+    if not cursor:commit("luci") then
+        luci.http.status(500, "Weather city save failed")
+        return output({error="保存城市失败"})
+    end
+    require("luci.model.myos_liquid").save("weather", {})
+    output({ok=true, city=city, region=province, province=province, district=district,
+            country=country, adcode=adcode, latitude=latitude, longitude=longitude})
 end
 
 function weather()
     local perf = require "luci.model.myos_liquid"
-    local place = weather_saved_location()
-    if not place then
-        return output({need_city=true})
-    end
     local refresh = luci.http.formvalue("refresh") == "1"
+    local geo = weather_settings()
+    if not geo then
+        perf.save("weather", {})
+        return output({needs_city=true, error="请选择天气城市（精确到区县）"})
+    end
     local old = weather_read_cache()
     local now = os.time()
-    -- A city change (or a pre-manual-selection cache with no coordinates)
-    -- must not keep showing the old city's weather.
-    if old and (tonumber(old.latitude) ~= place.latitude or tonumber(old.longitude) ~= place.longitude
-        or old.city ~= place.city or old.admin2 ~= place.admin2 or old.admin3 ~= place.admin3) then
-        old = nil
-    end
-    if not refresh and old and now - old.updated < 1800 then
+    local same = old and type(old.latitude) == "number" and type(old.longitude) == "number" and
+        math.abs(old.latitude - geo.latitude) < 0.0001 and math.abs(old.longitude - geo.longitude) < 0.0001
+    if not refresh and same and now - old.updated < 1800 then
         return output(old)
     end
-    local url = string.format("https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f" ..
+    local url = string.format("https://api.open-meteo.com/v1/forecast?latitude=%.6f&longitude=%.6f" ..
         "&current=temperature_2m,relative_humidity_2m,weather_code" ..
         "&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1",
-        place.latitude, place.longitude)
+        geo.latitude, geo.longitude)
     local data = weather_fetch_json(url)
     if not data or not data.current then
-        if old then
+        if same then
             old.error = "天气更新失败，稍后重试"
             old.stale = true
             return output(old)
         end
-        return output({error="天气获取失败，5 分钟后重试"})
+        return output({error="无法获取天气，5 分钟后重试"})
     end
     local cur, daily = data.current or {}, data.daily or {}
     local highs, lows = daily.temperature_2m_max or {}, daily.temperature_2m_min or {}
     local result = {
-        city = place.city,
-        admin1 = place.admin1,
-        admin2 = place.admin2,
-        admin3 = place.admin3,
-        country = place.country,
-        latitude = place.latitude,
-        longitude = place.longitude,
+        city = geo.city,
+        region = geo.region,
+        province = geo.region,
+        district = geo.district,
+        adcode = geo.adcode,
+        country = geo.country,
+        latitude = geo.latitude,
+        longitude = geo.longitude,
         temperature = tonumber(cur.temperature_2m),
         humidity = tonumber(cur.relative_humidity_2m),
         weather = weather_codes[tonumber(cur.weather_code)] or "未知",
@@ -229,183 +368,8 @@ function weather()
         updated = now,
         source = "Open-Meteo"
     }
-    -- Secure temp file + chmod 0600 + atomic rename, inside the root-only dir.
     perf.save("weather", result)
     output(result)
-end
-
-local function weather_geocode(name)
-    local url = "https://geocoding-api.open-meteo.com/v1/search?name=" .. weather_urlencode(name) ..
-        "&count=8&language=zh&format=json"
-    local data = weather_fetch_json(url)
-    if not data then return nil end
-    local out = {}
-    for _, r in ipairs(type(data.results) == "table" and data.results or {}) do
-        local city = weather_clean_text(r.name, 80)
-        local latitude, longitude = tonumber(r.latitude), tonumber(r.longitude)
-        if city ~= "" and latitude and longitude
-            and latitude >= -90 and latitude <= 90 and longitude >= -180 and longitude <= 180 then
-            out[#out + 1] = {
-                name = city,
-                admin1 = weather_clean_text(r.admin1, 80),
-                admin2 = weather_clean_text(r.admin2, 80),
-                admin3 = weather_clean_text(r.admin3, 80),
-                country = weather_clean_text(r.country, 80),
-                latitude = latitude,
-                longitude = longitude,
-                feature_code = tostring(r.feature_code or ""),
-                population = tonumber(r.population) or 0
-            }
-        end
-    end
-    return out
-end
-
-local function weather_place_rank(place)
-    if type(place.admin_rank) == "number" then return place.admin_rank end
-    local code = tostring(place.feature_code or "")
-    if code == "PPLC" then return 1 end
-    if code == "PPLA" then return 2 end
-    if code == "PPLA2" then return 3 end
-    if code == "PPLA3" then return 4 end
-    if code == "PPLA4" then return 5 end
-    if code == "PPL" then return 6 end
-    return 7
-end
-
-local weather_division_cache
-
-local function weather_division_cities()
-    if weather_division_cache then return weather_division_cache end
-    local fs = require "nixio.fs"
-    local raw = fs.readfile("/usr/share/m-os/china-districts.json")
-    local data = raw and require("luci.jsonc").parse(raw)
-    if type(data) ~= "table" or type(data.cities) ~= "table" then
-        weather_division_cache = {}
-        return weather_division_cache
-    end
-    weather_division_cache = data.cities
-    return weather_division_cache
-end
-
--- Expand a city query (北京/北京市/珠海/珠海市) to all of its county-level
--- districts. Also accept a district name (香洲区) or 北京市朝阳区 as a shortcut.
--- Coordinates come from the bundled DataV areas_v3 boundary centres, so the
--- district list does not depend on a second network request.
-local function weather_division_candidates(query)
-    local out = {}
-    for _, city in ipairs(weather_division_cities()) do
-        local districts = city.districts or {}
-        local short = city.short or ""
-        local cityname = city.name or ""
-        local whole = query == cityname or (short ~= "" and query == short)
-        for i, district in ipairs(districts) do
-            local dname = district.name or ""
-            if whole or query == dname or query == short .. dname or query == cityname .. dname then
-                local latitude, longitude = tonumber(district.lat), tonumber(district.lon)
-                if dname ~= "" and latitude and longitude
-                    and latitude >= -90 and latitude <= 90
-                    and longitude >= -180 and longitude <= 180 then
-                    out[#out + 1] = {
-                        name = dname,
-                        admin1 = city.province,
-                        admin2 = cityname,
-                        admin3 = dname,
-                        country = "中国",
-                        latitude = latitude,
-                        longitude = longitude,
-                        feature_code = "",
-                        population = 0,
-                        admin_rank = 0,
-                        district_order = i
-                    }
-                end
-            end
-        end
-    end
-    return out
-end
-
-function weather_city_search()
-    local query = weather_clean_text(luci.http.formvalue("q"), 80)
-    if query == "" then
-        luci.http.status(400, "Empty city query")
-        return output({error="请输入城市名"})
-    end
-    -- Open-Meteo often ranks "珠海" as a village in 山东 and only finds the
-    -- real 珠海市 with the 市 suffix; conversely "北京市" can return nothing
-    -- while "北京" works. Always search both equivalent forms and merge.
-    local names = {query}
-    local shi = "市"  -- UTF-8 三字节（Lua 5.1 不支持 \x 转义）
-    if query:sub(-#shi) == shi and #query > #shi then
-        names[#names + 1] = query:sub(1, #query - #shi)
-    elseif query:sub(-#shi) ~= shi then
-        names[#names + 1] = query .. shi
-    end
-    local all, seen, succeeded = {}, {}, 0
-    for _, r in ipairs(weather_division_candidates(query)) do
-        local key = string.format("%s|%s|%s|%s|%s|%.4f|%.4f",
-            r.name, r.admin1, r.admin2, r.admin3, r.country, r.latitude, r.longitude)
-        if not seen[key] then seen[key] = true; all[#all + 1] = r end
-    end
-    for _, name in ipairs(names) do
-        local found = weather_geocode(name)
-        if found then
-            succeeded = succeeded + 1
-            for _, r in ipairs(found) do
-                local key = string.format("%s|%s|%s|%s|%s|%.4f|%.4f",
-                    r.name, r.admin1, r.admin2, r.admin3, r.country, r.latitude, r.longitude)
-                if not seen[key] then seen[key] = true; all[#all + 1] = r end
-            end
-        end
-    end
-    if succeeded == 0 and #all == 0 then
-        luci.http.status(502, "City search failed")
-        return output({error="城市搜索失败，请检查网络后重试"})
-    end
-    table.sort(all, function(a, b)
-        local ra, rb = weather_place_rank(a), weather_place_rank(b)
-        if ra ~= rb then return ra < rb end
-        local oa, ob = tonumber(a.district_order), tonumber(b.district_order)
-        if oa and ob and oa ~= ob then return oa < ob end
-        if a.population ~= b.population then return a.population > b.population end
-        return a.name < b.name
-    end)
-    local results = {}
-    for i = 1, math.min(#all, 64) do results[i] = all[i] end
-    output({results=results})
-end
-
-function save_weather_city()
-    local city = weather_clean_text(luci.http.formvalue("city"), 80)
-    local admin1 = weather_clean_text(luci.http.formvalue("admin1"), 80)
-    local admin2 = weather_clean_text(luci.http.formvalue("admin2"), 80)
-    local admin3 = weather_clean_text(luci.http.formvalue("admin3"), 80)
-    local country = weather_clean_text(luci.http.formvalue("country"), 80)
-    local latitude = tonumber(luci.http.formvalue("latitude"))
-    local longitude = tonumber(luci.http.formvalue("longitude"))
-    if city == "" or not latitude or not longitude
-        or latitude < -90 or latitude > 90 or longitude < -180 or longitude > 180 then
-        luci.http.status(400, "Invalid city")
-        return output({error="城市信息无效"})
-    end
-    local cursor = require("luci.model.uci").cursor()
-    local ok = cursor:set("myos_weather", "main", "city", city)
-        and cursor:set("myos_weather", "main", "admin1", admin1)
-        and cursor:set("myos_weather", "main", "admin2", admin2)
-        and cursor:set("myos_weather", "main", "admin3", admin3)
-        and cursor:set("myos_weather", "main", "country", country)
-        and cursor:set("myos_weather", "main", "latitude", string.format("%.6f", latitude))
-        and cursor:set("myos_weather", "main", "longitude", string.format("%.6f", longitude))
-        and cursor:commit("myos_weather")
-    if not ok then
-        luci.http.status(500, "Weather city save failed")
-        return output({error="保存城市失败"})
-    end
-    -- Drop the old city's cached weather so the next request fetches the new city.
-    require("luci.model.myos_liquid").save("weather", {})
-    output({city=city, admin1=admin1, admin2=admin2, admin3=admin3,
-        country=country, latitude=latitude, longitude=longitude})
 end
 
 local theme_server = "https://mayebano.shop:8443/myos/"
