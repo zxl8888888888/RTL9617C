@@ -65,5 +65,13 @@
 {% if (ctx.authsession && !blank_page): %}
 <script>L.require('menu-vantage');</script>
 {% endif %}
+<script>
+/* Cache-bust LuCI view/class JS: luci.js derives env.resource_version from its
+ * own script tag (the luci-base build id), which does not change when the theme
+ * is rebuilt — browsers then keep serving stale cached view JS (e.g. home-mos.js)
+ * across firmware updates. Override it with the theme release string so every
+ * L.require() URL gets ?v=20270101-r28 and always refetches after an upgrade. */
+try { if (window.L && L.env) L.env.resource_version = '20270101-r28'; } catch (_) {}
+</script>
 </body>
 </html>

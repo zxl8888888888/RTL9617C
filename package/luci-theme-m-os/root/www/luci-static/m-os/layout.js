@@ -152,4 +152,8 @@
    const done=document.createElement('button');done.type='button';done.className='m-pill-button';done.textContent='完成';const current=dialog;done.addEventListener('click',()=>current.close());current.append(done);current.addEventListener('close',()=>current.remove());portal().append(current);current.showModal();}
   load();apply();return {toggleEdit,reset,picker,reconcile,moveTo,adjacent,get state(){return state;},destroy(){end(true);dialog?.remove();resize?.disconnect();narrow.removeEventListener('change',scheduleBalance);phone.removeEventListener('change',resizePhone);root.removeEventListener('focusout',scheduleBalance);observing=false;cancelAnimationFrame(balanceFrame);balanceFrame=0;}};
  };
+ /* Legacy alias: browsers that still run the cached pre-rename view JS look
+  * for window.MYOSLayout; keep both names pointing at the same factory so
+  * the layout editor (drag handles) works before that cache is refreshed. */
+ window.MYOSLayout=window.APPLELayout;
 })();

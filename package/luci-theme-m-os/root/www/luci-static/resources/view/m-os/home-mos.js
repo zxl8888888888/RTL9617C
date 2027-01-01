@@ -563,7 +563,7 @@ return view.extend({
  },
  renderProduct:function(d){
   this.replace('product',{board:d.board,profile:d.profile,uptime:Math.floor((d.system.uptime||0)/60)},()=>{
-   const img=E('img',{class:'m-product-image m-product-apple',decoding:'async',width:128,height:112,src:L.media('brand.png')+'?v=20270101-r27',alt:'m-os'});
+   const img=E('img',{class:'m-product-image m-product-apple',decoding:'async',width:128,height:112,src:L.media('brand.png')+'?v=20270101-r28',alt:'Apple'});
    img.addEventListener('error',()=>img.replaceWith(node('div','m-generic-device','▤')),{once:true});
    return node('section','m-card m-product',[
     img,node('div','m-product-copy',[
@@ -1255,7 +1255,7 @@ return view.extend({
    ['固件版本',d.board.release?.version,true],['系统型号',d.board.model],['运行时间',duration(d.system.uptime)],
    ['内核',d.board.kernel],['架构',d.board.release?.target],['主机名',d.board.hostname],['设备 MAC',d.mac],
    ['系统时间',d.system.localtime?new Date(d.system.localtime*1000).toISOString().slice(0,19).replace('T',' '):null,true],
-   ['主题',d.theme_version?'m-os '+d.theme_version:'m-os',true]
+   ['主题',d.theme_version?'Apple '+d.theme_version:'Apple',true]
   ].map(row=>node('div',row[2]?'wide':'',[node('dt','',row[0]),node('dd','',text(row[1]))]))),link('系统设置','admin/system/system')));
  }
 });

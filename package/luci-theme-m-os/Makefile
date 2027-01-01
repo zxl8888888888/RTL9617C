@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-theme-m-os
 PKG_VERSION:=1.2.3
-PKG_RELEASE:=27
+PKG_RELEASE:=28
 PKG_LICENSE:=Apache-2.0
 PKGARCH:=all
 
@@ -60,6 +60,8 @@ define Package/luci-theme-m-os/install
 	$(INSTALL_DIR) $(1)/usr/libexec/rpcd $(1)/usr/share/rpcd/acl.d
 	$(INSTALL_BIN) ./root/usr/libexec/rpcd/Apple-sampling $(1)/usr/libexec/rpcd/
 	$(INSTALL_DATA) ./root/usr/share/rpcd/acl.d/Apple-sampling.json $(1)/usr/share/rpcd/acl.d/
+	$(INSTALL_BIN) ./root/usr/libexec/rpcd/myos-sampling $(1)/usr/libexec/rpcd/
+	$(INSTALL_DATA) ./root/usr/share/rpcd/acl.d/myos-sampling.json $(1)/usr/share/rpcd/acl.d/
 	$(INSTALL_DIR) $(1)/usr/share/m-os
 	$(INSTALL_DATA) ./root/usr/share/m-os/update-ca.pem $(1)/usr/share/m-os/update-ca.pem
 	$(INSTALL_DIR) $(1)/etc/Apple-weather

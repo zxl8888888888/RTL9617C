@@ -21,7 +21,7 @@
  new MutationObserver(syncPluginAppearance).observe(root,{attributes:true,attributeFilter:['data-appearance']});
  function themeDdnsto(){
   const shadow=document.querySelector('.ddnsto-root')?.shadowRoot;if(!shadow||shadow.querySelector('#Apple-ddnsto-theme'))return;
-  const css=document.createElement('link');css.id='Apple-ddnsto-theme';css.rel='stylesheet';css.href=L.media('ddnsto.css')+'?v=20270101-r27';shadow.append(css);
+  const css=document.createElement('link');css.id='Apple-ddnsto-theme';css.rel='stylesheet';css.href=L.media('ddnsto.css')+'?v=20270101-r28';shadow.append(css);
  }
  themeDdnsto();window.addEventListener('load',themeDdnsto,{once:true});
  appearanceButton.addEventListener('click',()=>{
@@ -183,8 +183,8 @@
  document.querySelector('.m-home .m-nav-icon').replaceWith(icon('home'));
  function brandWizard(element){
   const brand=element.querySelector?.('.qsw-brand');if(!brand)return;
-  const logo=make('img');logo.src=L.media('brand.png')+'?v=20270101-r27';logo.alt='m-os';
-  brand.replaceChildren(logo,make('span','','m-os'));
+  const logo=make('img');logo.src=L.media('brand.png')+'?v=20270101-r28';logo.alt='Apple';
+  brand.replaceChildren(logo,make('span','','Apple'));
   const close=element.querySelector('.qsw-close');if(close)close.replaceChildren(icon('close'));
  }
  brandWizard(document.body);

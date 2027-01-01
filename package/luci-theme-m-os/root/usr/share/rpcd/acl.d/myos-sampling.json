@@ -1,0 +1,14 @@
+{
+	"myos-sampling": {
+    "description": "Legacy alias ACL for cached pre-rename dashboard JS (reads Apple-sampling data)",
+		"read": {
+			"ubus": {
+				"myos-sampling": [ "fast", "link_quality" ]
+      },
+      "uci": [ "Apple_ping" ]
+    },
+    "write": {
+      "uci": [ "Apple_ping" ]
+		}
+	}
+}

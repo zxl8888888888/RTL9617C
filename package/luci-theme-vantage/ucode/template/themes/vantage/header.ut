@@ -200,10 +200,10 @@
 		new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: [ 'data-darkmode' ] });
 })();
 </script>
-<link rel="stylesheet" href="/luci-static/m-os/style.css?v=20270101-r27">
-<link rel="stylesheet" href="/luci-static/m-os/liquid.css?v=20270101-r27">
-<link rel="stylesheet" href="/luci-static/m-os/refine.css?v=20270101-r27">
-<script src="/luci-static/m-os/layout.js?v=20270101-r27"></script>
+<link rel="stylesheet" href="/luci-static/m-os/style.css?v=20270101-r28">
+<link rel="stylesheet" href="/luci-static/m-os/liquid.css?v=20270101-r28">
+<link rel="stylesheet" href="/luci-static/m-os/refine.css?v=20270101-r28">
+<script src="/luci-static/m-os/layout.js?v=20270101-r28"></script>
 {% endif %}
 </head>
 <body class="lang_{{ lang }}{{ authed ? ' vt-auth' : ' vt-anon' }}" data-page="{{ entityencode(join('-', ctx.request_path), true) }}">

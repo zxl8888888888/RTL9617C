@@ -20,6 +20,24 @@ function index()
     entry({"admin", "Apple", "weather"}, call("weather")).leaf = true
     entry({"admin", "Apple", "weather_search"}, call("weather_search")).leaf = true
     entry({"admin", "Apple", "weather_city"}, post("save_weather_city")).leaf = true
+    -- Legacy /admin/myos API aliases: browsers may still run the cached
+    -- pre-rename view JS (LuCI view JS is served without a version query),
+    -- which fetches admin/myos/<endpoint>. Without these aliases the alias
+    -- view above answers with the dashboard HTML and JSON parsing fails
+    -- ("Unexpected token '<'"). Keep both spellings until enough time has
+    -- passed for cached copies to be replaced.
+    entry({"admin", "myos", "data"}, call("snapshot")).leaf = true
+    entry({"admin", "myos", "fast"}, call("fast_snapshot")).leaf = true
+    entry({"admin", "myos", "link_quality"}, call("link_quality")).leaf = true
+    entry({"admin", "myos", "ping_target"}, post("save_ping_target")).leaf = true
+    entry({"admin", "myos", "acceleration"}, call("acceleration")).leaf = true
+    entry({"admin", "myos", "notices"}, call("notices")).leaf = true
+    entry({"admin", "myos", "theme_update"}, call("theme_update")).leaf = true
+    entry({"admin", "myos", "theme_install"}, post("theme_install")).leaf = true
+    entry({"admin", "myos", "theme_install_status"}, call("theme_install_status")).leaf = true
+    entry({"admin", "myos", "weather"}, call("weather")).leaf = true
+    entry({"admin", "myos", "weather_search"}, call("weather_search")).leaf = true
+    entry({"admin", "myos", "weather_city"}, post("save_weather_city")).leaf = true
 end
 
 local function device_profile(board)

@@ -1,0 +1,23 @@
+#!/usr/bin/lua
+
+if arg[1] == "list" then
+    print('{"fast":{"traffic_since":"string","quality_since":"string"},"link_quality":{}}')
+    return
+end
+
+if arg[1] ~= "call" then os.exit(1) end
+
+local controller = require "luci.controller.Apple_new"
+local json = require "luci.jsonc"
+local method = arg[2]
+local data
+if method == "fast" then
+    local params = json.parse(io.read("*a")) or {}
+    data = controller.fast_data(params.traffic_since, params.quality_since)
+elseif method == "link_quality" then
+    data = controller.link_quality_data()
+else
+    os.exit(1)
+end
+
+print(json.stringify(data))
