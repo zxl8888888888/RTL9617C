@@ -14,6 +14,13 @@
 	   view 时加载，保留 Vantage 自己的侧栏和顶栏。 */
 	const apple_home = authed && dispatched?.action?.type == 'view' &&
 		dispatched.action.path == 'm-os/home-mos';
+	/* Landing-page guard (r27-v1.3): the dispatcher tree is cached by
+	   file-list hash, so a theme switched mid-session keeps the other
+	   theme's landing order until the next rebuild. When a logged-in
+	   session hits the bare root and the resolved page is not the Vantage
+	   dashboard (luci-app-vantage), send it there. */
+	const bare_root = authed && (!ctx.request_path || !length(ctx.request_path));
+	const needs_home = bare_root && dispatched?.action?.path != 'vantage/overview';
 	/* LuCI renders its 404 with the deepest node it resolved: a category
 	   (firstchild) or a node without an action, whose title is not the
 	   page asked for. Visitors who are not logged in get no title at all. */
@@ -115,6 +122,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
+{% if (needs_home): %}
+<script>try { location.replace({{ json(dispatcher.build_url('admin/dashboard')) }}); } catch (_) {}</script>
+{% endif %}
 {#
  Opened from the home screen like an app: the same static manifest, icon
  and constant meta on every page, logged in or not (docs/SPEC.md, Home

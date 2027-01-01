@@ -24,6 +24,13 @@ document.querySelector('meta[name="theme-color"]').content = document.documentEl
 <link rel="stylesheet" href="{{ media }}/style.css?v=20270101-r28">
 <link rel="stylesheet" href="{{ media }}/liquid.css?v=20270101-r28">
 <link rel="stylesheet" href="{{ media }}/refine.css?v=20270101-r28">
+{# Landing-page guard (r27-v1.3): the dispatcher tree is cached by file-list
+   hash, so a theme switched mid-session keeps the other theme's landing
+   order until the next rebuild. When a logged-in session hits the bare root
+   and the resolved page is not the Apple dashboard, send it home. #}
+{% if (!blank_page && ctx?.authsession && (!ctx?.request_path || !length(ctx.request_path)) && dispatched?.action?.path != 'm-os/home-mos'): %}
+<script>try { location.replace({{ json(dispatcher.build_url('admin/Apple')) }}); } catch (_) {}</script>
+{% endif %}
 {% if (node?.css): %}<link rel="stylesheet" href="{{ resource }}/{{ node.css }}">{% endif %}
 {% if (css): %}<style>{{ css }}</style>{% endif %}
 <script src="{{ dispatcher.build_url('admin/translations', dispatcher.lang) }}"></script>
