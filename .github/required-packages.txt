@@ -149,6 +149,8 @@ luci-app-rtl9617c-status-temp
 # ---------------------------------------------------------------
 luci-theme-m-os
 luci-theme-vantage
+luci-app-vantage
+luci-i18n-vantage-zh-cn
 !luci-theme-bootstrap
 !luci-theme-argon
 luci-app-openclash

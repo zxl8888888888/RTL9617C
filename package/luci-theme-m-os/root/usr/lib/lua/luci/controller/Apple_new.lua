@@ -3,7 +3,15 @@ module("luci.controller.Apple_new", package.seeall)
 function index()
     local media = require("luci.model.uci").cursor():get("luci", "main", "mediaurlbase")
     local home = media == "/luci-static/m-os" or media == "/luci-static/vantage"
-    local page = entry({"admin", "Apple"}, view("m-os/home-mos"), home and _("首页") or nil, 1)
+    -- Landing page control (r27-v1.3): the dispatcher sends the bare root to
+    -- the child with the lowest order. luci-app-vantage registers its own
+    -- dashboard at admin/dashboard with order 1 (static menu.d). Keep the
+    -- Apple dashboard as the landing page under the m-os theme (order 1 wins
+    -- the tie: Lua controllers build tree entries before menu.d JSON, and
+    -- resolve_firstchild keeps the first candidate on equal weight), and step
+    -- aside under Vantage so the Vantage dashboard becomes the homepage.
+    local order = media == "/luci-static/vantage" and 2 or 1
+    local page = entry({"admin", "Apple"}, view("m-os/home-mos"), home and _("首页") or nil, order)
     page.dependent = false
     -- Keep the former /admin/myos address working (including the Vantage
     -- conditional style/script load in the Vantage header). Primary route is /admin/Apple.

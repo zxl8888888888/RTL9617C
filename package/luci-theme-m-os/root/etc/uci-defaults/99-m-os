@@ -1,13 +1,15 @@
 #!/bin/sh
-# Select m-os after first boot / sysupgrade. UCI option names cannot contain
-# a hyphen, so the option key is m_os; the System UI renders it as m-os.
-for t in $(uci -q show luci.themes 2>/dev/null | sed -n 's/^luci\.themes\.\([^.=]*\)=.*/\1/p'); do
-	case "$t" in
-	m_os|Vantage) ;;
-	*) uci -q delete "luci.themes.$t" ;;
-	esac
-done
-uci set luci.themes.m_os='/luci-static/m-os'
+# Select the Apple dashboard theme (package luci-theme-m-os) after first boot
+# or sysupgrade. UCI option names cannot contain a hyphen, and the System page
+# theme selector renders the option key, so the key is "Apple" since r27-v1.3
+# (the former key m_os rendered as "m-os"). Devices upgrading from older
+# builds still carry the m_os key; migrate it here.
+old="$(uci -q get luci.themes.m_os)"
+[ -n "$old" ] && {
+	uci -q delete luci.themes.m_os
+	uci set "luci.themes.Apple=$old"
+}
+uci set luci.themes.Apple='/luci-static/m-os'
 current="$(uci -q get luci.main.mediaurlbase)"
 [ -n "$current" ] && [ -d "/www$current" ] || uci set luci.main.mediaurlbase='/luci-static/m-os'
 uci set luci.main.resourcebase='/luci-static/resources'

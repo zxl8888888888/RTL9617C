@@ -25,7 +25,7 @@ set -o pipefail
 #     flow_offloading/hw/fullcone=0，抹掉硬件流卸载。
 # ---------------------------------------------------------
 REPO_ROOT="${GITHUB_WORKSPACE:-$(cd "$(dirname "$0")" && pwd)}"
-for p in luci-theme-m-os luci-theme-vantage; do
+for p in luci-theme-m-os luci-theme-vantage luci-app-vantage; do
   if [ ! -d "$REPO_ROOT/package/$p" ]; then
     echo "::error::缺少本地包目录 $REPO_ROOT/package/$p"
     exit 1
