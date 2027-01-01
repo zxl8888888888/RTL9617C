@@ -5,7 +5,7 @@
 #   !name               → 必须**不**启用（防撞车）
 #   # 开头 / 空行        → 忽略
 #
-# RTL9617C 全套原生 PON/PE/QoS-v2 + frpc + MYOS-NEW + OpenClash
+# RTL9617C 全套原生 PON/PE/QoS-v2 + frpc + APPLE-NEW + OpenClash
 
 # ---------------------------------------------------------------
 # RTL9617C 原生 PON / PE 协处理器 / QoS-v2 硬件流控与 DPI
@@ -145,9 +145,10 @@ luci-app-rtl9617c-iptv-v2_WITH_RTP2HTTPD
 luci-app-rtl9617c-status-temp
 
 # ---------------------------------------------------------------
-# MYOS-NEW UI 面板 / OpenClash + 依赖
+# APPLE-NEW UI 面板 / OpenClash + 依赖
 # ---------------------------------------------------------------
 luci-theme-m-os
+luci-theme-vantage
 !luci-theme-bootstrap
 !luci-theme-argon
 luci-app-openclash

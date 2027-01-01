@@ -1,4 +1,4 @@
-/* Sidebar weather card. Runs on all MYOS pages, above the version block. */
+/* Sidebar weather card. Runs on all APPLE pages, above the version block. */
 (() => {
  'use strict';
  const host = document.getElementById('m-sidebar-weather');

@@ -1,4 +1,4 @@
--- MYOS-NEW 1.2.1. Passive readers: no shell, AT command, daemon or flash write.
+-- APPLE-NEW 1.2.1. Passive readers: no shell, AT command, daemon or flash write.
 local M={}
 local fs,json=require "nixio.fs",require "luci.jsonc"
 -- Root-owned 0700 cache directory.  /var/run is created 0755 by /etc/init.d/boot,
@@ -29,7 +29,7 @@ end
 
 function M.ping_settings()
  local cursor=require("uci").cursor()
- local custom,family=M.parse_ping_target(cursor:get("myos_ping","main","target"))
+ local custom,family=M.parse_ping_target(cursor:get("Apple_ping","main","target"))
  custom=custom or ""
  return {target=custom~="" and custom or default_ping_target,custom=custom},family
 end

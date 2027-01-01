@@ -7,7 +7,7 @@ end
 
 if arg[1] ~= "call" then os.exit(1) end
 
-local controller = require "luci.controller.myos_new"
+local controller = require "luci.controller.Apple_new"
 local json = require "luci.jsonc"
 local method = arg[2]
 local data

@@ -15,9 +15,10 @@
  const legacyN5000={overview:['product','resources'],main:['traffic','ports','clients','network','events'],side:['wifi','topology','health','management'],bottom:['controls','version']};
  const flexibleCards=new Set(['network','wifi','topology','health','management','usage']);
  const defaultZones=()=>JSON.parse(JSON.stringify(defaults));
- window.MYOSLayout=app=>{
+ window.APPLELayout=app=>{
   const root=app.root,parts=app.parts,zones={overview:root.querySelector('.m-overview-row'),main:root.querySelector('.m-main-column'),side:root.querySelector('.m-side-column'),bottom:root.querySelector('.m-layout-bottom')};
-  let model=app.previous?.profile||'generic',key='myos-liquid-layout-v4:'+model,state={zones:defaultZones(model),hidden:[]},editing=false,drag=null,frame=0,dialog=null;
+  const portal=()=>document.querySelector('.vt-main')||document.body;
+  let model=app.previous?.profile||'generic',key='Apple-liquid-layout-v4:'+model,state={zones:defaultZones(model),hidden:[]},editing=false,drag=null,frame=0,dialog=null;
   const live=document.createElement('div');live.className='m-layout-live';live.setAttribute('role','status');live.setAttribute('aria-live','polite');root.append(live);
   const announce=s=>{live.textContent=s;};
   const narrow=matchMedia('(max-width:1000px)');
@@ -36,7 +37,7 @@
     }
    }
    redistributed=false;
-   window.dispatchEvent(new Event('myos:layout'));
+   window.dispatchEvent(new Event('Apple:layout'));
   }
 
   function balanceColumns(){
@@ -59,7 +60,7 @@
    if(!candidate)return;
    shorter.append(candidate);
    redistributed=true;
-   window.dispatchEvent(new Event('myos:layout'));
+   window.dispatchEvent(new Event('Apple:layout'));
    scheduleBalance();
   }
 
@@ -85,7 +86,7 @@
    }}catch(_){}
   }
   function reconcile(d){
-   if(d?.profile&&d.profile!==model){model=d.profile;key='myos-liquid-layout-v4:'+model;load();apply();return;}
+   if(d?.profile&&d.profile!==model){model=d.profile;key='Apple-liquid-layout-v4:'+model;load();apply();return;}
    let visibilityChanged=false;
    for(const [n,part] of Object.entries(parts)){
     const hidden=state.hidden.includes(n)||part.dataset.unavailable==='1';
@@ -107,7 +108,7 @@
    const placement=phone.matches&&!state.manual?phoneDefaults:state.zones;
    root.classList.add('m-home-refined');
    Object.entries(placement).forEach(([z,names])=>names.forEach(n=>zones[z].append(parts[n])));
-   reconcile();scheduleBalance();window.dispatchEvent(new Event('myos:layout'));
+   reconcile();scheduleBalance();window.dispatchEvent(new Event('Apple:layout'));
   }
   function resizePhone(){if(!editing&&!state.manual)apply();}
   function capture(){
@@ -117,7 +118,7 @@
    });
    save();
   }
-  function moveTo(n,zone,before){const part=parts[n],parent=zones[zone];if(!part||!parent||before===part)return;parent.insertBefore(part,before||null);capture();announce(labels[n]+'已移动');window.dispatchEvent(new Event('myos:layout'));}
+  function moveTo(n,zone,before){const part=parts[n],parent=zones[zone];if(!part||!parent||before===part)return;parent.insertBefore(part,before||null);capture();announce(labels[n]+'已移动');window.dispatchEvent(new Event('Apple:layout'));}
   function adjacent(n,delta){const part=parts[n],siblings=[...part.parentNode.children].filter(p=>p.dataset.card&&!p.hidden),i=siblings.indexOf(part);
    if(delta<0&&i>0)part.parentNode.insertBefore(part,siblings[i-1]);
    else if(delta>0&&i<siblings.length-1)part.parentNode.insertBefore(part,siblings[i+1].nextSibling);
@@ -126,7 +127,7 @@
   function cross(n){moveTo(n,parts[n].parentNode===zones.main?'side':'main',null);parts[n].querySelector('.m-grab')?.focus();}
   function begin(e,n){if(!editing||e.button>0||drag)return;drag={n,button:e.currentTarget,id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,active:false,target:null,before:null};e.currentTarget.setPointerCapture(e.pointerId);e.preventDefault();}
   function move(e){if(!drag||e.pointerId!==drag.id)return;drag.x=e.clientX;drag.y=e.clientY;if(!drag.active&&Math.hypot(drag.x-drag.sx,drag.y-drag.sy)<5)return;
-   if(!drag.active){drag.active=true;app.dragging=true;root.classList.add('m-layout-dragging');const ghost=document.createElement('div');ghost.className='m-drag-ghost';ghost.textContent='⠿  '+labels[drag.n];document.body.append(ghost);drag.ghost=ghost;parts[drag.n].classList.add('m-drag-source');}
+   if(!drag.active){drag.active=true;app.dragging=true;root.classList.add('m-layout-dragging');const ghost=document.createElement('div');ghost.className='m-drag-ghost';ghost.textContent='⠿  '+labels[drag.n];portal().append(ghost);drag.ghost=ghost;parts[drag.n].classList.add('m-drag-source');}
    if(!frame)frame=requestAnimationFrame(paint);
   }
   function paint(){frame=0;if(!drag?.active)return;drag.ghost.style.transform='translate3d('+(drag.x+14)+'px,'+(drag.y+12)+'px,0)';
@@ -144,11 +145,11 @@
    grab.addEventListener('pointerdown',e=>begin(e,n));grab.addEventListener('pointermove',move);grab.addEventListener('pointerup',()=>end(false));grab.addEventListener('pointercancel',()=>end(true));grab.addEventListener('keydown',e=>{if(e.key==='Escape'){end(true);return;}if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();if(e.key==='ArrowUp'||e.key==='ArrowDown')adjacent(n,e.key==='ArrowUp'?-1:1);else cross(n);}});
    handle.append(grab);[['↑','上移',()=>adjacent(n,-1)],['↓','下移',()=>adjacent(n,1)],['⇄','移到另一栏',()=>cross(n)]].forEach(([text,label,fn])=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.title=label;b.setAttribute('aria-label',labels[n]+label);b.addEventListener('click',fn);handle.append(b);});part.prepend(handle);
   });
-  function toggleEdit(){editing=!editing;root.classList.toggle('m-layout-editing',editing);app.editButton.textContent=editing?'完成布局':'编辑布局';app.editButton.setAttribute('aria-pressed',String(editing));if(!editing){end(true);if(state.manual)scheduleBalance();else apply();}announce(editing?'拖动手柄调整卡片；自动保存。':'布局已保存。');window.dispatchEvent(new Event('myos:layout'));}
+  function toggleEdit(){editing=!editing;root.classList.toggle('m-layout-editing',editing);app.editButton.textContent=editing?'完成布局':'编辑布局';app.editButton.setAttribute('aria-pressed',String(editing));if(!editing){end(true);if(state.manual)scheduleBalance();else apply();}announce(editing?'拖动手柄调整卡片；自动保存。':'布局已保存。');window.dispatchEvent(new Event('Apple:layout'));}
   function reset(){end(true);state={zones:defaultZones(model),hidden:[]};try{localStorage.removeItem(key);}catch(_){}apply();announce('已恢复默认布局。');}
   function picker(){dialog?.remove();dialog=document.createElement('dialog');dialog.className='m-client-dialog m-layout-dialog';const h=document.createElement('h2');h.textContent='添加 / 隐藏卡片';dialog.append(h);const text=document.createElement('p');text.textContent='仅列出本机适用的卡片。勾选后立即显示，不增加服务或修改网络。';dialog.append(text);
    Object.keys(parts).filter(n=>n!=='controls'&&parts[n].dataset.unavailable!=='1').forEach(n=>{const label=document.createElement('label');label.className='m-card-choice';const check=document.createElement('input');check.type='checkbox';check.checked=!state.hidden.includes(n);check.addEventListener('change',()=>{state.hidden=state.hidden.filter(v=>v!==n);if(!check.checked)state.hidden.push(n);reconcile();save();});label.append(check,document.createTextNode(labels[n]));dialog.append(label);});
-   const done=document.createElement('button');done.type='button';done.className='m-pill-button';done.textContent='完成';const current=dialog;done.addEventListener('click',()=>current.close());current.append(done);current.addEventListener('close',()=>current.remove());document.body.append(current);current.showModal();}
+   const done=document.createElement('button');done.type='button';done.className='m-pill-button';done.textContent='完成';const current=dialog;done.addEventListener('click',()=>current.close());current.append(done);current.addEventListener('close',()=>current.remove());portal().append(current);current.showModal();}
   load();apply();return {toggleEdit,reset,picker,reconcile,moveTo,adjacent,get state(){return state;},destroy(){end(true);dialog?.remove();resize?.disconnect();narrow.removeEventListener('change',scheduleBalance);phone.removeEventListener('change',resizePhone);root.removeEventListener('focusout',scheduleBalance);observing=false;cancelAnimationFrame(balanceFrame);balanceFrame=0;}};
  };
 })();

@@ -1,6 +1,6 @@
 local M = {}
 local nixio = require "nixio"
-local perf = require "luci.model.myos_liquid"
+local perf = require "luci.model.Apple_liquid"
 local window = 60
 
 local function uptime()
@@ -53,7 +53,7 @@ local function read_uplinks()
 end
 
 function M.run(kind)
-    local controller = kind == "quality" and require "luci.controller.myos_new"
+    local controller = kind == "quality" and require "luci.controller.Apple_new"
     local boot = perf.read("/proc/sys/kernel/random/boot_id"):gsub("%s+$", "")
     local key = "history-" .. kind
     local saved = perf.cached(key)

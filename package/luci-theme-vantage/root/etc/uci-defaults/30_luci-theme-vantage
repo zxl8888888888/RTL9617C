@@ -1,0 +1,7 @@
+#!/bin/sh
+# Register the Vantage theme with LuCI. This firmware keeps m-os as the
+# default; the administrator selects Vantage in System -> Language and Style.
+uci -q set luci.themes.Vantage=/luci-static/vantage || exit 1
+uci -q commit luci || exit 1
+rm -f /etc/config/vantage_theme-opkg /etc/config/vantage_theme.apk-new
+exit 0

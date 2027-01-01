@@ -16,7 +16,7 @@
  };
  const disposeVideo=video=>{if(video){video.pause();video.removeAttribute('src');video.load();video.remove();}};
  const openDB=()=>database||(database=new Promise((resolve,reject)=>{
-  const request=indexedDB.open('myos-new-appearance',1);
+  const request=indexedDB.open('Apple-new-appearance',1);
   request.onupgradeneeded=()=>request.result.createObjectStore('settings');
   request.onsuccess=()=>resolve(request.result);
   request.onerror=()=>reject(request.error);
@@ -85,7 +85,7 @@
   filename.textContent=value?value.name:'默认渐变';
   if(old)URL.revokeObjectURL(old);
   syncVideo();
-  window.dispatchEvent(new Event('myos:background'));
+  window.dispatchEvent(new Event('Apple:background'));
  }
  function busy(value){choose.disabled=reset.disabled=value;range.disabled=value||!current;}
  const ready=storage(null,false).then(saved=>{if(saved&&saved.blob)apply(saved);})
@@ -93,7 +93,7 @@
   .finally(()=>{
    if(!ultraLogin)return;
    body.dataset.backgroundReady='true';
-   window.dispatchEvent(new Event('myos:background'));
+   window.dispatchEvent(new Event('Apple:background'));
   });
  if(button)button.addEventListener('click',async()=>{await ready;dialog.showModal();syncVideo();});
  dialog.addEventListener('close',syncVideo);

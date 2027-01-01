@@ -2,7 +2,10 @@
 # Select m-os after first boot / sysupgrade. UCI option names cannot contain
 # a hyphen, so the option key is m_os; the System UI renders it as m-os.
 for t in $(uci -q show luci.themes 2>/dev/null | sed -n 's/^luci\.themes\.\([^.=]*\)=.*/\1/p'); do
-	[ "$t" = "m_os" ] || uci -q delete "luci.themes.$t"
+	case "$t" in
+	m_os|Vantage) ;;
+	*) uci -q delete "luci.themes.$t" ;;
+	esac
 done
 uci set luci.themes.m_os='/luci-static/m-os'
 current="$(uci -q get luci.main.mediaurlbase)"

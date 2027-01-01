@@ -1,9 +1,9 @@
-/* Read-only MYOS notifications. No service, interface or modem control. */
+/* Read-only APPLE notifications. No service, interface or modem control. */
 (() => {
  'use strict';
- if(window.__myosNotices)return;
- window.__myosNotices=true;
- const key='myos-new-notices-r4',ttl=15000,reduce=matchMedia('(prefers-reduced-motion:reduce)');
+ if(window.__AppleNotices)return;
+ window.__AppleNotices=true;
+ const key='Apple-new-notices-r4',ttl=15000,reduce=matchMedia('(prefers-reduced-motion:reduce)');
  const box=document.createElement('section');
  box.id='m-notices';box.setAttribute('aria-label','系统通知');document.body.append(box);
  const cards=new Map(),rank={critical:0,warn:1,info:2};
@@ -59,7 +59,7 @@
     card.setAttribute('role',n.level==='critical'?'alert':'status');
     const symbol=el('span','m-notice-icon');symbol.append(icon(n.icon||(n.level==='info'?'info':'warn')));
     const body=el('div','m-notice-body');body.append(el('strong','m-notice-title'),el('p','m-notice-text'));
-    if(n.link==='ota'){const a=el('a','','查看更新');a.href=L.url('admin/system/myos_update');body.append(a);}
+    if(n.link==='ota'){const a=el('a','','查看更新');a.href=L.url('admin/system/Apple_update');body.append(a);}
     card.append(symbol,body);
     if(n.closable){
      const close=el('button','m-notice-close','×');close.type='button';close.setAttribute('aria-label','关闭通知');
@@ -96,9 +96,9 @@
   state.ports=next;state.time=now;state.boot=data.boot;
  }
  async function tick(){
-  if(busy||document.hidden||homePaused||mediaOpen||window.__MYOSDashboardBusy)return;busy=true;
+  if(busy||document.hidden||homePaused||mediaOpen||window.__APPLEDashboardBusy)return;busy=true;
   try{
-   const response=await fetch(L.url('admin/myos/notices'),{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(8000)});
+   const response=await fetch(L.url('admin/Apple/notices'),{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(8000)});
    if(!response.ok)throw new Error('HTTP '+response.status);
    const data=await response.json(),now=Date.now();links(data,now);
    events=events.filter(n=>n.expires>now);save();render([...(Array.isArray(data.notices)?data.notices:[]),...events]);
@@ -115,8 +115,8 @@
  };
  if(main){main.querySelectorAll(':scope > .alert-message.fade-in').forEach(relocate);
   new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(relocate))).observe(main,{childList:true});}
- window.addEventListener('myos:sampling-state',e=>{homePaused=!!e.detail?.paused;});
- window.addEventListener('myos:media-state',e=>{mediaOpen=!!e.detail?.active;});
+ window.addEventListener('Apple:sampling-state',e=>{homePaused=!!e.detail?.paused;});
+ window.addEventListener('Apple:media-state',e=>{mediaOpen=!!e.detail?.active;});
  function run(){clearInterval(timer);expireLinks();tick();timer=setInterval(tick,30000);}
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){expireLinks();tick();}});
  window.addEventListener('pagehide',()=>{clearInterval(timer);clearTimeout(expiryTimer);});

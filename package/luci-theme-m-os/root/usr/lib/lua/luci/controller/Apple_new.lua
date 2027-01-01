@@ -1,21 +1,25 @@
-module("luci.controller.myos_new", package.seeall)
+module("luci.controller.Apple_new", package.seeall)
 
 function index()
-    local active = require("luci.model.uci").cursor():get("luci", "main", "mediaurlbase") == "/luci-static/m-os"
-    local page = entry({"admin", "myos"}, view("m-os/home-mos"), active and _("首页") or nil, 1)
+    local media = require("luci.model.uci").cursor():get("luci", "main", "mediaurlbase")
+    local home = media == "/luci-static/m-os" or media == "/luci-static/vantage"
+    local page = entry({"admin", "Apple"}, view("m-os/home-mos"), home and _("首页") or nil, 1)
     page.dependent = false
-    entry({"admin", "myos", "data"}, call("snapshot")).leaf = true
-    entry({"admin", "myos", "fast"}, call("fast_snapshot")).leaf = true
-    entry({"admin", "myos", "link_quality"}, call("link_quality")).leaf = true
-    entry({"admin", "myos", "ping_target"}, post("save_ping_target")).leaf = true
-    entry({"admin", "myos", "acceleration"}, call("acceleration")).leaf = true
-    entry({"admin", "myos", "notices"}, call("notices")).leaf = true
-    entry({"admin", "myos", "theme_update"}, call("theme_update")).leaf = true
-    entry({"admin", "myos", "theme_install"}, post("theme_install")).leaf = true
-    entry({"admin", "myos", "theme_install_status"}, call("theme_install_status")).leaf = true
-    entry({"admin", "myos", "weather"}, call("weather")).leaf = true
-    entry({"admin", "myos", "weather_search"}, call("weather_search")).leaf = true
-    entry({"admin", "myos", "weather_city"}, post("save_weather_city")).leaf = true
+    -- Keep the former /admin/myos address working (including the Vantage
+    -- conditional style/script load in the Vantage header). Primary route is /admin/Apple.
+    entry({"admin", "myos"}, alias("admin", "Apple"), nil, 99)
+    entry({"admin", "Apple", "data"}, call("snapshot")).leaf = true
+    entry({"admin", "Apple", "fast"}, call("fast_snapshot")).leaf = true
+    entry({"admin", "Apple", "link_quality"}, call("link_quality")).leaf = true
+    entry({"admin", "Apple", "ping_target"}, post("save_ping_target")).leaf = true
+    entry({"admin", "Apple", "acceleration"}, call("acceleration")).leaf = true
+    entry({"admin", "Apple", "notices"}, call("notices")).leaf = true
+    entry({"admin", "Apple", "theme_update"}, call("theme_update")).leaf = true
+    entry({"admin", "Apple", "theme_install"}, post("theme_install")).leaf = true
+    entry({"admin", "Apple", "theme_install_status"}, call("theme_install_status")).leaf = true
+    entry({"admin", "Apple", "weather"}, call("weather")).leaf = true
+    entry({"admin", "Apple", "weather_search"}, call("weather_search")).leaf = true
+    entry({"admin", "Apple", "weather_city"}, post("save_weather_city")).leaf = true
 end
 
 local function device_profile(board)
@@ -73,7 +77,7 @@ function notices()
         local ok,data=pcall(bus.call,bus,object,method,{})
         return ok and type(data)=="table" and data or nil
     end
-    local perf=require "luci.model.myos_liquid"
+    local perf=require "luci.model.Apple_liquid"
     local native=perf.cached("notices")
     if not native.ts or os.time()-native.ts<0 or os.time()-native.ts>=25 then
         native=call("luci.mwrt-notice","list") or {};native.ts=os.time();perf.save("notices",native)
@@ -130,9 +134,9 @@ local function weather_fetch_json(url)
 end
 
 local function weather_read_cache()
-    -- luci.model.myos_liquid.cached() uses a root-owned 0700 directory,
+    -- luci.model.Apple_liquid.cached() uses a root-owned 0700 directory,
     -- lstat-checks the file is a root-owned regular file, and reads it as JSON.
-    local data = require("luci.model.myos_liquid").cached("weather")
+    local data = require("luci.model.Apple_liquid").cached("weather")
     if type(data) == "table" and type(data.updated) == "number" then return data end
     return nil
 end
@@ -158,7 +162,7 @@ local function weather_settings()
             adcode=adcode, latitude=latitude, longitude=longitude}
 end
 
-local weather_admin_file = "/etc/myos-weather/china_admin_divisions.json"
+local weather_admin_file = "/etc/Apple-weather/china_admin_divisions.json"
 local weather_admin_suffixes = {
     "特别行政区", "自治区", "自治州", "自治县", "自治旗",
     "地区", "省", "市", "区", "县", "盟", "旗"
@@ -315,13 +319,13 @@ function save_weather_city()
         luci.http.status(500, "Weather city save failed")
         return output({error="保存城市失败"})
     end
-    require("luci.model.myos_liquid").save("weather", {})
+    require("luci.model.Apple_liquid").save("weather", {})
     output({ok=true, city=city, region=province, province=province, district=district,
             country=country, adcode=adcode, latitude=latitude, longitude=longitude})
 end
 
 function weather()
-    local perf = require "luci.model.myos_liquid"
+    local perf = require "luci.model.Apple_liquid"
     local refresh = luci.http.formvalue("refresh") == "1"
     local geo = weather_settings()
     if not geo then
@@ -372,9 +376,11 @@ function weather()
     output(result)
 end
 
+-- External theme update service still publishes under /myos/; keep that
+-- endpoint unchanged so the online theme update check keeps working.
 local theme_server = "https://mayebano.shop:8443/myos/"
 local theme_name = "luci-theme-m-os"
-local theme_job_dir = "/tmp/myos-theme-update."
+local theme_job_dir = "/tmp/Apple-theme-update."
 
 local function installed_theme()
     local sys = require "luci.sys"
@@ -386,7 +392,7 @@ end
 
 local function theme_curl()
     local ca = "/usr/share/m-os/update-ca.pem"
-    if not require("nixio.fs").access(ca) then ca = "/usr/share/myos-update/ca.pem" end
+    if not require("nixio.fs").access(ca) then ca = "/usr/share/Apple-update/ca.pem" end
     return "curl -sS --proto =https --tlsv1.2 --cacert " .. ca .. " --connect-timeout 5"
 end
 
@@ -429,12 +435,12 @@ function theme_install()
 
     local sys, util = require "luci.sys", require "luci.util"
     local dir = (sys.exec("mktemp -d " .. theme_job_dir .. "XXXXXX") or ""):match("^(%S+)")
-    local job = dir and dir:match("^/tmp/myos%-theme%-update%.(%w+)$")
+    local job = dir and dir:match("^/tmp/Apple%-theme%-update%.(%w+)$")
     if not job then return output({error="无法创建主题安装任务"}) end
 
     local quote = util.shellquote
     local ipk = quote(dir .. "/theme.ipk")
-    local perf = require "luci.model.myos_liquid"
+    local perf = require "luci.model.Apple_liquid"
     local lock = perf.path("theme-install-lock")
     if not lock then return output({error="无法创建安全的主题安装锁"}) end
     local flock = require("nixio.fs").access("/usr/bin/util-linux-flock") and "/usr/bin/util-linux-flock" or "flock"
@@ -488,8 +494,8 @@ local function merge_fast(full,fast)
     return full
 end
 function fast_data(traffic_since, quality_since)
-    local perf=require "luci.model.myos_liquid"
-    return require("luci.model.myos_history").attach(perf.fast(perf.cached("portmeta")), traffic_since, quality_since)
+    local perf=require "luci.model.Apple_liquid"
+    return require("luci.model.Apple_history").attach(perf.fast(perf.cached("portmeta")), traffic_since, quality_since)
 end
 
 function fast_snapshot()
@@ -502,7 +508,7 @@ local function link_sample_time()
 end
 
 function save_ping_target()
-    local perf = require "luci.model.myos_liquid"
+    local perf = require "luci.model.Apple_liquid"
     local target = perf.parse_ping_target(luci.http.formvalue("target"))
     if target == nil then
         luci.http.status(400, "Invalid Ping target")
@@ -511,7 +517,7 @@ function save_ping_target()
     local cursor = require("luci.model.uci").cursor()
     local settings = perf.ping_settings()
     if target ~= settings.custom then
-        if not cursor:set("myos_ping", "main", "target", target) or not cursor:commit("myos_ping") then
+        if not cursor:set("Apple_ping", "main", "target", target) or not cursor:commit("Apple_ping") then
             luci.http.status(500, "Ping target save failed")
             return output({error="保存 Ping 目标失败"})
         end
@@ -634,7 +640,7 @@ local function collect_link_quality(perf, devices, target, target_family)
 end
 
 function link_quality_data(device, meta)
-    local perf = require "luci.model.myos_liquid"
+    local perf = require "luci.model.Apple_liquid"
     local devices = {}
     for _, uplink in ipairs((meta or perf.cached("portmeta")).uplinks or {}) do
         if (not device or uplink.name == device) and valid_link_device(uplink.name) then
@@ -663,7 +669,7 @@ function link_quality()
 end
 
 local function read_acceleration()
-    local p=require "luci.model.myos_liquid"
+    local p=require "luci.model.Apple_liquid"
     local old=p.cached("acceleration")
     if old.ts and os.time()-old.ts>=0 and os.time()-old.ts<30 then return old end
     local bus=require("ubus").connect()
@@ -691,8 +697,8 @@ function acceleration()
     output(read_acceleration())
 end
 function snapshot()
-    local perf=require "luci.model.myos_liquid"
-    local history=require "luci.model.myos_history"
+    local perf=require "luci.model.Apple_liquid"
+    local history=require "luci.model.Apple_history"
     local traffic_since=luci.http.formvalue("traffic_since")
     local quality_since=luci.http.formvalue("quality_since")
     local previous=perf.cached("snapshot")

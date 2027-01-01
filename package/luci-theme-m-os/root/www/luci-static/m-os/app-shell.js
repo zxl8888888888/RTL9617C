@@ -5,7 +5,7 @@
  const narrow=matchMedia('(max-width:1024px), (max-width:1200px) and (pointer:coarse)');
  const reduce=matchMedia('(prefers-reduced-motion:reduce)');
 
- try { const appearance=localStorage.getItem('myos-new-appearance');if(appearance==='light'||appearance==='dark')root.dataset.appearance=appearance; } catch (_) {}
+ try { const appearance=localStorage.getItem('Apple-new-appearance');if(appearance==='light'||appearance==='dark')root.dataset.appearance=appearance; } catch (_) {}
  const appearanceButton=document.querySelector('#m-appearance');
  const syncPluginAppearance=()=>{
   const dark=root.dataset.appearance==='dark';
@@ -20,14 +20,14 @@
  syncPluginAppearance();
  new MutationObserver(syncPluginAppearance).observe(root,{attributes:true,attributeFilter:['data-appearance']});
  function themeDdnsto(){
-  const shadow=document.querySelector('.ddnsto-root')?.shadowRoot;if(!shadow||shadow.querySelector('#myos-ddnsto-theme'))return;
-  const css=document.createElement('link');css.id='myos-ddnsto-theme';css.rel='stylesheet';css.href=L.media('ddnsto.css')+'?v=20261105';shadow.append(css);
+  const shadow=document.querySelector('.ddnsto-root')?.shadowRoot;if(!shadow||shadow.querySelector('#Apple-ddnsto-theme'))return;
+  const css=document.createElement('link');css.id='Apple-ddnsto-theme';css.rel='stylesheet';css.href=L.media('ddnsto.css')+'?v=20270101-r27';shadow.append(css);
  }
  themeDdnsto();window.addEventListener('load',themeDdnsto,{once:true});
  appearanceButton.addEventListener('click',()=>{
   const dark=root.dataset.appearance==='dark';
   root.dataset.appearance=dark?'light':'dark';
-  try { localStorage.setItem('myos-new-appearance',root.dataset.appearance); } catch (_) {}
+  try { localStorage.setItem('Apple-new-appearance',root.dataset.appearance); } catch (_) {}
  });
  let open=false,drawerMotion=null,scrimMotion=null;
  function drawer(value,instant=false){
@@ -74,7 +74,7 @@
    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
   }
  });
- const suppressed=new Set(['admin/myos','admin/modeminfo','admin/home','admin/status/c5800','admin/status/c2000max','admin/status/c2000ultra','admin/status/nbcpe','admin/status/c8']);
+ const suppressed=new Set(['admin/Apple','admin/modeminfo','admin/home','admin/status/c5800','admin/status/c2000max','admin/status/c2000ultra','admin/status/nbcpe','admin/status/c8']);
  const drawings={
   home:'M3 10 12 3l9 7M5 9v12h5v-7h4v7h5V9',
   close:'M6 6l12 12M18 6 6 18',
@@ -121,13 +121,13 @@
  const iconNames={overview:'status',realtime:'chart',routes:'network',nftables:'shield',firewall:'shield',logs:'log',factory_logs:'log',processes:'chip',
   mwan3:'network',interface:'network',member:'network',policy:'shield',rule:'log',notify:'message',globals:'globe',dhcp:'globe',uhttpd:'globe',
   mwrt_wizard:'bolt',admin:'key',password:'key',dropbear:'terminal',sshkeys:'key',repokeys:'key','package-manager':'box',
-  myos_theme:'services',startup:'power',crontab:'clock',mounts:'drive',leds:'bolt',myos_update:'update',myos_system:'drive',flash:'drive',myos_nros:'globe',reboot:'power',
+  Apple_theme:'services',startup:'power',crontab:'clock',mounts:'drive',leds:'bolt',Apple_update:'update',Apple_system:'drive',flash:'drive',Apple_nros:'globe',reboot:'power',
   mt5700:'modem',qmodem:'modem',nets:'modem',cellscan:'modem',smsc:'message',smstrun:'message',at:'terminal',at2:'terminal',traffic_dividing:'network',
   wireless:'wifi',factory_guest:'wifi',diagnostics:'terminal',troubleshooting:'terminal',turboacc:'bolt',qiyougamebooster:'gamepad',
   passwall:'proxy',passwall2:'layers',shadowsocksr:'tunnel',adguardhome:'filter',openclash:'globe',upnp:'network',vpn:'shield',nas:'drive',istore:'store',
   acc:'rocket',uuplugin:'controller',oaf:'family',appfilter:'filter','omr-tracker':'trace','shadowsocks-libev':'proxy',
   fancontrol:'fan',mwrt_fan:'fan',c8_fan:'fan',openvpn:'vpnlock','glorytun-tcp':'tunnel',wireguard:'key',eqos:'sliders',
-  mptcp:'multipath',openmptcprouter:'multipath',ttyd:'terminal',quickfile:'folder',diskman:'disk',myos_sd:'storage',
+  mptcp:'multipath',openmptcprouter:'multipath',ttyd:'terminal',quickfile:'folder',diskman:'disk',Apple_sd:'storage',
   release_ram:'chip',mwrt_assurance:'trace',mwrt_failover_status:'trace',usage:'chart',channel_analysis:'wifi',
   iptables:'shield',switch:'network',mwrtstyle2:'palette',nbcpe_clients:'network',settings:'system',webui:'modem'};
  const make=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!=null)el.textContent=text;return el;};
@@ -183,7 +183,7 @@
  document.querySelector('.m-home .m-nav-icon').replaceWith(icon('home'));
  function brandWizard(element){
   const brand=element.querySelector?.('.qsw-brand');if(!brand)return;
-  const logo=make('img');logo.src=L.media('brand.png')+'?v=20261231-r26';logo.alt='m-os';
+  const logo=make('img');logo.src=L.media('brand.png')+'?v=20270101-r27';logo.alt='m-os';
   brand.replaceChildren(logo,make('span','','m-os'));
   const close=element.querySelector('.qsw-close');if(close)close.replaceChildren(icon('close'));
  }

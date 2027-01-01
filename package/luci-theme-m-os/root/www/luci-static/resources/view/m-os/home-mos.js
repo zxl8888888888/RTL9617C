@@ -3,9 +3,9 @@
 'require request';
 'require rpc';
 
-const firmwareStatus = rpc.declare({object:'myos.update',method:'status'});
+const firmwareStatus = rpc.declare({object:'Apple.update',method:'status'});
 const samplingRPC=Object.fromEntries(['fast','link_quality'].map(method=>[
- method,rpc.declare({object:'myos-sampling',method,reject:true,nobatch:true,
+ method,rpc.declare({object:'Apple-sampling',method,reject:true,nobatch:true,
   params:method==='fast'?['traffic_since','quality_since']:[]})
 ]));
 const firmwareModels = {c5800688:'c5800-688',c8688:'c8-688',nbcpe688:'nbcpe-688',c2000max:'max',c2000ultra:'ultra',n5000:'n5000'};
@@ -31,6 +31,7 @@ const glyph = name => {
  svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
  const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',shapes[name]||shapes['▥']);svg.append(path);return svg;
 };
+const portalHost = () => document.querySelector('.vt-main') || document.body;
 const alias = (d,name) => {
  if(d.profile==='nbcpe688'&&/^port[123]$/.test(name))return 'lan'+(4-Number(name.slice(-1)));
  if(d.profile==='c8688'&&name==='port5')return 'WAN';
@@ -90,7 +91,7 @@ const samplingModes={
  balanced:{label:'均衡',fast:5000,slow:30000},
  eco:{label:'省资源',fast:10000,slow:60000}
 };
-const chartHistoryKey='myos-new-chart-history-v1';
+const chartHistoryKey='Apple-new-chart-history-v1';
 const qualityFields = [
  ['latency','延迟','ms'],
  ['jitter','抖动','ms'],
@@ -158,7 +159,7 @@ return view.extend({
    }
    catch(_){this.rpcRetryAt[method]=Date.now()+30000;}
   }
-  const response=await request.get(L.url('admin','myos',endpoint),{cache:false,...options});
+  const response=await request.get(L.url('admin','Apple',endpoint),{cache:false,...options});
   if(!response.ok)throw new Error('HTTP '+response.status);
   return response.json();
  },
@@ -200,14 +201,14 @@ return view.extend({
   const pingRevision=this.pingRevision;
   const full=force===true||!this.previous||(!this.resumeFast&&Date.now()>=(this.fullNext||0));
   this.resumeFast=false;
-  window.__MYOSDashboardBusy=true;
+  window.__APPLEDashboardBusy=true;
   this.refreshing=this.fetchData(full).then(d=>{
    if(this.disposed||!this.root.isConnected)return;
    if(!d.lite)this.fullNext=Date.now()+this.intervals().slow;
    this.lastSampleAt=Date.now();
    this.failures=0;if(this.dragging||this.paused||document.hidden)this.pendingData=d;else{this.pendingData=null;this.update(d,pingRevision===this.pingRevision);}
   }).catch(e=>{this.failures=(this.failures||0)+1;this.showError(e.message);}).finally(()=>{
-   this.refreshing=null;window.__MYOSDashboardBusy=false;
+   this.refreshing=null;window.__APPLEDashboardBusy=false;
    const interval=this.intervals().fast;
    const delay=this.failures?Math.min(30000,interval*2**Math.min(this.failures-1,5)):Math.max(250,interval-(performance.now()-started));
    this.scheduleNext(delay);
@@ -262,7 +263,7 @@ return view.extend({
   this.wifiAvailable=this.previous?.has_wifi!==false;
   this.performanceMode='realtime';
   try{
-   const saved=localStorage.getItem('myos-liquid-performance-v3');
+   const saved=localStorage.getItem('Apple-liquid-performance-v3');
    if(Object.hasOwn(samplingModes,saved))this.performanceMode=saved;
   }catch(_){}
   this.fullNext=Date.now()+this.intervals().slow;
@@ -272,7 +273,7 @@ return view.extend({
   this.nextFirmwareStatus=0;
   this.firmwareVersion=node('span');
   this.firmwareNotice=E('a',{
-   class:'m-firmware-update',href:L.url('admin','system','myos_update'),hidden:''
+   class:'m-firmware-update',href:L.url('admin','system','Apple_update'),hidden:''
   },[this.firmwareVersion,E('span',{'aria-hidden':'true'},'→')]);
   this.root=node('div','m-dashboard m-home-refined',[
    node('div','m-page-heading',[
@@ -310,10 +311,10 @@ return view.extend({
   window.addEventListener('pageshow',event=>{if(event.persisted){this.disposed=false;this.layout?.reconcile(this.previous);this.resumeSampling();}});
   setTimeout(()=>{
    if(!this.root.isConnected)return;
-   if(window.MYOSLayout)this.layout=window.MYOSLayout(this);
+   if(window.APPLELayout)this.layout=window.APPLELayout(this);
    this.scheduleNext(120);this.scheduleQuality(0);
    if(typeof IntersectionObserver!=='undefined'){this.chartVisibility=new IntersectionObserver(entries=>{this.chartInView=entries.some(e=>e.isIntersecting);if(this.chartInView&&this.previous)this.drawTraffic(this.previous,this.lastRates?.down,this.lastRates?.up);});this.chartVisibility.observe(this.parts.traffic);}
-   window.dispatchEvent(new Event('myos:layout'));
+   window.dispatchEvent(new Event('Apple:layout'));
   },0);
   return this.root;
  },
@@ -436,7 +437,7 @@ return view.extend({
   }
   if(!light){this.renderNetwork(d);this.renderWifi(d);this.renderClients(d);this.renderVersion(d);}
   if(this.layout)this.layout.reconcile(d);
-  if(!light)window.dispatchEvent(new Event('myos:layout'));
+  if(!light)window.dispatchEvent(new Event('Apple:layout'));
 
  },
  initPortDialog:function(){
@@ -562,7 +563,7 @@ return view.extend({
  },
  renderProduct:function(d){
   this.replace('product',{board:d.board,profile:d.profile,uptime:Math.floor((d.system.uptime||0)/60)},()=>{
-   const img=E('img',{class:'m-product-image m-product-apple',decoding:'async',width:128,height:112,src:L.media('brand.png')+'?v=20261231-r26',alt:'m-os'});
+   const img=E('img',{class:'m-product-image m-product-apple',decoding:'async',width:128,height:112,src:L.media('brand.png')+'?v=20270101-r27',alt:'m-os'});
    img.addEventListener('error',()=>img.replaceWith(node('div','m-generic-device','▤')),{once:true});
    return node('section','m-card m-product',[
     img,node('div','m-product-copy',[
@@ -631,7 +632,7 @@ return view.extend({
    status.hidden=false;
    status.textContent='正在保存…';
    try{
-    const response=await request.post(L.url('admin','myos','ping_target'),
+    const response=await request.post(L.url('admin','Apple','ping_target'),
      new URLSearchParams({token:L.env.token,target:input.value}).toString(),
      {headers:{'Content-Type':'application/x-www-form-urlencoded'},timeout:10000});
     const result=response.json();
@@ -1028,7 +1029,7 @@ return view.extend({
   const select=E('select',{'aria-label':'首页采样模式'},
    Object.entries(samplingModes).map(([value,mode])=>E('option',{value},mode.label+' · '+mode.fast/1000+' 秒 / '+mode.slow/1000+' 秒')));
   select.value=this.performanceMode;
-  select.addEventListener('change',()=>{this.performanceMode=select.value;this.setSamplingState('live');try{localStorage.setItem('myos-liquid-performance-v3',select.value);}catch(_){}this.fullNext=0;this.scheduleNext(50);this.scheduleQuality(0);});
+  select.addEventListener('change',()=>{this.performanceMode=select.value;this.setSamplingState('live');try{localStorage.setItem('Apple-liquid-performance-v3',select.value);}catch(_){}this.fullNext=0;this.scheduleNext(50);this.scheduleQuality(0);});
   const themeUpdateStatus=E('p',{class:'m-muted',role:'status',hidden:''});
   const themeProgress=E('progress',{'aria-label':'主题下载进度',hidden:''});
   const refreshTheme=E('button',{type:'button',class:'m-copy-button',hidden:'',click:()=>location.reload()},'刷新页面');
@@ -1043,7 +1044,7 @@ return view.extend({
    refreshTheme.hidden=true;
    themeUpdateStatus.textContent='正在下载并安装主题…';
    try{
-    const started=readResult(await request.post(L.url('admin','myos','theme_install'),
+    const started=readResult(await request.post(L.url('admin','Apple','theme_install'),
      new URLSearchParams({token:L.env.token}).toString(),
      {headers:{'Content-Type':'application/x-www-form-urlencoded'},timeout:18000}));
     const size=Number(started.size);
@@ -1054,7 +1055,7 @@ return view.extend({
      themeProgress.hidden=false;
     }
     while(this.root.isConnected&&!this.disposed){
-     const statusUrl=L.url('admin','myos','theme_install_status')+'?job='+encodeURIComponent(started.job);
+     const statusUrl=L.url('admin','Apple','theme_install_status')+'?job='+encodeURIComponent(started.job);
      const result=readResult(await request.get(statusUrl,{cache:false,timeout:15000}));
      if(!result.done){
       if(hasSize)themeProgress.value=result.installing?size:Math.max(0,Number(result.downloaded)||0);
@@ -1083,7 +1084,7 @@ return view.extend({
    themeUpdateStatus.hidden=false;
    themeUpdateStatus.textContent='正在检查主题更新…';
    try{
-    const result=readResult(await request.get(L.url('admin','myos','theme_update'),{cache:false,timeout:15000}));
+    const result=readResult(await request.get(L.url('admin','Apple','theme_update'),{cache:false,timeout:15000}));
     themeUpdateStatus.textContent=result.available
      ? '发现主题新版本：'+result.latest+'（当前 '+result.current+'）'
      : '当前主题无需更新（'+result.current+'）';
@@ -1122,7 +1123,7 @@ return view.extend({
   if(!this.wifiAvailable&&wifiLink>=0)items.splice(wifiLink,1);
   this.parts.management.hidden=true;
   L.require('ui').then(ui=>ui.menu.load()).then(tree=>{
-   const updateEntry=tree?.children?.admin?.children?.system?.children?.myos_update;
+   const updateEntry=tree?.children?.admin?.children?.system?.children?.Apple_update;
    this.firmwareUpdateEnabled=!!updateEntry&&updateEntry.satisfied!==false&&!updateEntry.hidden;
    this.refreshFirmwareNotice();
    const links=items.filter(item=>{
@@ -1245,7 +1246,7 @@ return view.extend({
    const target=trigger?.isConnected?trigger:row?.querySelector('.m-client-actions button')||this.clientSearch;
    target.focus({preventScroll:true});
   });
-  document.body.append(dialog);this.clientDialog=dialog;dialog.showModal();
+  portalHost().append(dialog);this.clientDialog=dialog;dialog.showModal();
  },
 
  renderVersion:function(d){

@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-theme-m-os
 PKG_VERSION:=1.2.3
-PKG_RELEASE:=26
+PKG_RELEASE:=27
 PKG_LICENSE:=Apache-2.0
 PKGARCH:=all
 
@@ -26,7 +26,7 @@ define Build/Compile
 endef
 
 define Package/luci-theme-m-os/conffiles
-/etc/config/myos_ping
+/etc/config/Apple_ping
 endef
 
 define Package/luci-theme-m-os/postinst
@@ -49,22 +49,22 @@ define Package/luci-theme-m-os/install
 	$(INSTALL_DIR) $(1)/usr/share/ucode/luci/template/themes/m-os
 	$(INSTALL_DATA) ./root/usr/share/ucode/luci/template/themes/m-os/*.ut $(1)/usr/share/ucode/luci/template/themes/m-os/
 	$(INSTALL_DIR) $(1)/usr/lib/lua/luci/controller
-	$(INSTALL_DATA) ./root/usr/lib/lua/luci/controller/myos_new.lua $(1)/usr/lib/lua/luci/controller/
+	$(INSTALL_DATA) ./root/usr/lib/lua/luci/controller/Apple_new.lua $(1)/usr/lib/lua/luci/controller/
 	$(INSTALL_DIR) $(1)/usr/lib/lua/luci/model
-	$(INSTALL_DATA) ./root/usr/lib/lua/luci/model/myos_liquid.lua $(1)/usr/lib/lua/luci/model/
-	$(INSTALL_DATA) ./root/usr/lib/lua/luci/model/myos_history.lua $(1)/usr/lib/lua/luci/model/
+	$(INSTALL_DATA) ./root/usr/lib/lua/luci/model/Apple_liquid.lua $(1)/usr/lib/lua/luci/model/
+	$(INSTALL_DATA) ./root/usr/lib/lua/luci/model/Apple_history.lua $(1)/usr/lib/lua/luci/model/
 	$(INSTALL_DIR) $(1)/etc/init.d
-	$(INSTALL_BIN) ./root/etc/init.d/myos-history $(1)/etc/init.d/
+	$(INSTALL_BIN) ./root/etc/init.d/Apple-history $(1)/etc/init.d/
 	$(INSTALL_DIR) $(1)/etc/config
-	$(INSTALL_DATA) ./root/etc/config/myos_ping $(1)/etc/config/
+	$(INSTALL_DATA) ./root/etc/config/Apple_ping $(1)/etc/config/
 	$(INSTALL_DIR) $(1)/usr/libexec/rpcd $(1)/usr/share/rpcd/acl.d
-	$(INSTALL_BIN) ./root/usr/libexec/rpcd/myos-sampling $(1)/usr/libexec/rpcd/
-	$(INSTALL_DATA) ./root/usr/share/rpcd/acl.d/myos-sampling.json $(1)/usr/share/rpcd/acl.d/
+	$(INSTALL_BIN) ./root/usr/libexec/rpcd/Apple-sampling $(1)/usr/libexec/rpcd/
+	$(INSTALL_DATA) ./root/usr/share/rpcd/acl.d/Apple-sampling.json $(1)/usr/share/rpcd/acl.d/
 	$(INSTALL_DIR) $(1)/usr/share/m-os
 	$(INSTALL_DATA) ./root/usr/share/m-os/update-ca.pem $(1)/usr/share/m-os/update-ca.pem
-	$(INSTALL_DIR) $(1)/etc/myos-weather
-	$(INSTALL_DATA) ./root/etc/myos-weather/china_admin_divisions.json $(1)/etc/myos-weather/china_admin_divisions.json
-	$(INSTALL_DATA) ./root/etc/myos-weather/LICENSE $(1)/etc/myos-weather/LICENSE
+	$(INSTALL_DIR) $(1)/etc/Apple-weather
+	$(INSTALL_DATA) ./root/etc/Apple-weather/china_admin_divisions.json $(1)/etc/Apple-weather/china_admin_divisions.json
+	$(INSTALL_DATA) ./root/etc/Apple-weather/LICENSE $(1)/etc/Apple-weather/LICENSE
 	$(INSTALL_DIR) $(1)/etc/uci-defaults
 	$(INSTALL_BIN) ./root/etc/uci-defaults/98-prune-themes $(1)/etc/uci-defaults/
 	$(INSTALL_BIN) ./root/etc/uci-defaults/99-m-os $(1)/etc/uci-defaults/

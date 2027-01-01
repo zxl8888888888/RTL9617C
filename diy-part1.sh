@@ -8,13 +8,13 @@
 #   把 crysister/rtl9617c-immortalwrt（默认 master 分支，也兼容 lyq1996/rtl9617c-openwrt refactor）编成固件，内置常用插件组合：
 #     - RTL9617C 全套原生 PON / PE / QoS-v2 / FXS / WFO（来自 feeds/rtl9617c）
 #     - luci-app-frpc + frpc（官方 luci / packages feed）
-#     - MYOS-NEW UI 面板；OpenClash（Clash 透明代理）
+#     - APPLE-NEW UI 面板；OpenClash（Clash 透明代理）
 #
 
 set -o pipefail
 
 # ---------------------------------------------------------
-# 本地移植包：MYOS-NEW UI 面板
+# 本地移植包：Apple 主题（m-os 包，APPLE-NEW UI 面板）+ Vantage 主题
 # （源码来自 zxl8888888888/an7581-an7583）
 #
 # 注：OAF 家长控制（OpenAppFilter / oaf-feature）已于 r16c 彻底移除。
@@ -25,7 +25,7 @@ set -o pipefail
 #     flow_offloading/hw/fullcone=0，抹掉硬件流卸载。
 # ---------------------------------------------------------
 REPO_ROOT="${GITHUB_WORKSPACE:-$(cd "$(dirname "$0")" && pwd)}"
-for p in luci-theme-m-os; do
+for p in luci-theme-m-os luci-theme-vantage; do
   if [ ! -d "$REPO_ROOT/package/$p" ]; then
     echo "::error::缺少本地包目录 $REPO_ROOT/package/$p"
     exit 1

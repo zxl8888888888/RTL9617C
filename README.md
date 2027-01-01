@@ -18,12 +18,21 @@
 
 ---
 
+## r27-v1.1 变更（2027-01-01）
+
+- 将主题与代码中的 `myos` 全部改为 `Apple`、`MYOS` 全部改为 `APPLE`：控制器 / 模型 / rpcd / ACL / 配置 / init 脚本 / 天气数据目录 / JS 全局对象 / localStorage 键 / CSS 类名一并重命名；受影响的 8 个路径同步改名。主路由为 `/admin/Apple`，并保留 `/admin/myos` 兼容入口（同一视图，Vantage 下同样加载 Apple 样式）。
+- 首页样式按 zwrt 方案限定到 `.Apple-new` 作用域：`style.css` / `liquid.css` / `refine.css` 的按钮、输入框、弹窗与媒体查询规则均要求位于 `.Apple-new` 内；`layout.js` / `home-mos.js` 的弹窗与拖拽 Ghost 挂载到 `.vt-main`（Vantage）或 `body`（原生主题）。
+- 新增 `anothaDev/luci-theme-vantage` **v1.5.1**（本地适配包释放号 2）并接入构建：`diy-part1.sh` 复制 `luci-theme-m-os` 与 `luci-theme-vantage`，`configs/rtl9617c.config` 启用 `luci-theme-vantage`。Vantage 仅在已登录且渲染 `m-os/home-mos` 视图时条件加载 `/luci-static/m-os/{style,liquid,refine}.css` 与 `layout.js`，同步 `data-darkmode` → `data-appearance`，并给该视图的 `<main class="vt-main Apple-new">` 加类；Vantage 自带侧栏与顶栏保留。
+- Vantage 的 `30_luci-theme-vantage` 改为只注册、不修改默认主题；`98-prune-themes` / `99-m-os` 保留 `m_os` 与 `Vantage`，默认仍是 m-os。
+- 主题升至 `luci-theme-m-os 1.2.3-r27`，静态资源缓存串统一为 `20270101-r27`；`VERSION=r27-v1.1`。
+- 兼容例外：保留 `/admin/myos` 路由别名；主题在线更新服务的外部地址仍为 `https://mayebano.shop:8443/myos/`（服务端未迁移，保持更新检查可用）。
+
 ## r27-v1.0 变更（2026-12-31）
 
 - 版本命名切换到新模式：**前缀固定 `r27`，首个版本 `r27-v1.0`**；后续升级按 `r27-v1.1`、`r27-v1.2` 递增。
-- 移除 r20g-b32 及 r20d–f 的自定义天气搜索代码（`weather_city_search`、`weather_geocode`、`weather_place_rank`、本地 `china-districts.json`、`/etc/config/myos_weather` 等）。
-- **完全采用 `zxl8888888888/zwrt` v4.9 的天气代码**：`/etc/myos-weather/china_admin_divisions.json`（3306 条，仅 `level=district` 参与搜索，按省/市/区县路径匹配，最多 40 条 + `total`）；保存到 `luci.main.weather_*` 七字段，UI 按省·市·区县显示，旧的市级记录会被忽略。
-- 主题升至 `luci-theme-m-os 1.2.3-r26`，静态资源缓存串 `20261231-r26`；保留本主题已有安全缓存路径（不放回 `/tmp/myos-weather-cache.json`）。
+- 移除 r20g-b32 及 r20d–f 的自定义天气搜索代码（`weather_city_search`、`weather_geocode`、`weather_place_rank`、本地 `china-districts.json`、`/etc/config/Apple_weather` 等）。
+- **完全采用 `zxl8888888888/zwrt` v4.9 的天气代码**：`/etc/Apple-weather/china_admin_divisions.json`（3306 条，仅 `level=district` 参与搜索，按省/市/区县路径匹配，最多 40 条 + `total`）；保存到 `luci.main.weather_*` 七字段，UI 按省·市·区县显示，旧的市级记录会被忽略。
+- 主题升至 `luci-theme-m-os 1.2.3-r26`，静态资源缓存串 `20261231-r26`；保留本主题已有安全缓存路径（不放回 `/tmp/Apple-weather-cache.json`）。
 
 ## r20g-b32 变更（2026-12-31）
 
@@ -51,7 +60,7 @@
 ## r20c-b28 变更（2026-12-29）
 
 - **天气改为手动选择城市**：已删除 `ipwho.is` / `ipapi.co` 自动定位链路。未保存城市时天气卡显示“请选择城市”，不会请求天气；点击“选择城市”后输入城市名，从 Open-Meteo Geocoding 搜索结果中手动选择具体地点。
-- 城市选择保存到新增 UCI 配置 `/etc/config/myos_weather`（随包 conffiles 保留），天气缓存按经纬度校验并在更换城市时主动失效；旧自动定位缓存不会被错当成新城市的数据。
+- 城市选择保存到新增 UCI 配置 `/etc/config/Apple_weather`（随包 conffiles 保留），天气缓存按经纬度校验并在更换城市时主动失效；旧自动定位缓存不会被错当成新城市的数据。
 - **无 Wi-Fi 版本**：继续使用 `has_wifi` 能力判定；PT1500-H01 / H10 不渲染无线网络卡片，“添加 / 隐藏卡片”的无线网络选项同步不列出，布局/拓扑/终端筛选也不再显示无线项。
 - `VERSION` 更新为 `r20c-b28`；主题 `luci-theme-m-os 1.2.3-r21`，静态资源缓存串 `20261229-r21`。
 
@@ -158,12 +167,12 @@
 > **r16e 按评审意见整改**（主题 1.2.3-r17）：
 > - 工具链缓存是否命中改由 `actions/cache/restore` 的 `cache-hit` 判断，不再用无 ref 的 REST 列表；`force_rebuild` 清理缓存时加 `ref=${GITHUB_REF}` 并精确匹配 key/ref，避免误删其他分支。
 > - 主题缓存从可预测 `/tmp` 文件迁入 root 所有、0700 的 `/var/run/luci-theme-m-os/`，用 `lstat` 校验 owner/type 与 0600 临时文件原子替换；主题安装锁也迁至该目录。
-> - 删除 SIM 云端名称查询的 RPC、缓存、首页自动/手动触发以及 `nradio_crypto` / `myos_nradio_app_crypto` 调用，不再向第三方发送 ICCID；本地 SIM 槽位只读展示保留。
+> - 删除 SIM 云端名称查询的 RPC、缓存、首页自动/手动触发以及 `nradio_crypto` / `Apple_nradio_app_crypto` 调用，不再向第三方发送 ICCID；本地 SIM 槽位只读展示保留。
 > - 删除不存在的产品图 / 登录视频映射及 `ultra-media.js`，产品区使用随包 `brand.png`。
 > - 两个 workflow 新增 `source_repo` 输入作为自定义源码 URL；`fork` 留空时仍默认旧 jsntit 镜像。主题 README 按 1.2.3-r17 重写版本记录。
 > - 随上游 target 改名，r16e 产物文件名为 `openwrt-taurus-generic-…`，不再用 `openwrt-rtl9617c-generic-…`。
 
-> **r17 彻底删除主题蜂窝网络功能**：`home-mos.js` 不再创建 `modems` 卡片，`layout.js` 的默认布局、手机布局、迁移默认和 `labels` 都不再包含 `modems`，因此“布局与性能 → 添加 / 隐藏卡片”不会再出现“蜂窝网络”。同时移除蜂窝信号刷新、QModem/蜂窝缓存读取、`modem_refresh` 路由与 `myos-sampling` 的 `signals` 方法及相关 ACL；主题版本 1.2.3-r18。
+> **r17 彻底删除主题蜂窝网络功能**：`home-mos.js` 不再创建 `modems` 卡片，`layout.js` 的默认布局、手机布局、迁移默认和 `labels` 都不再包含 `modems`，因此“布局与性能 → 添加 / 隐藏卡片”不会再出现“蜂窝网络”。同时移除蜂窝信号刷新、QModem/蜂窝缓存读取、`modem_refresh` 路由与 `Apple-sampling` 的 `signals` 方法及相关 ACL；主题版本 1.2.3-r18。
 
 ### 3. IPTV 与组播说明
 
@@ -187,7 +196,7 @@
 | `校验语音包覆盖 (profiles.json)`（`openwrt-builder.yml` 编译后 step） | 断言 7 个带电话口机型的 `device_packages` 含完整 FXS+SIP 包（含 `rtl9617c-fxs-sip`）、3 个无电话口机型不带 FXS 包（单机型构建只验当前机型） |
 | `configs/rtl9617c.config` | RTL9617C 基准配置（公共套件 + 中文 LuCI + 附加插件组合） |
 | `diy-part1.sh` | 复制本地 m-os 包到 `package/`、克隆 OpenClash 到 `package/custom/`、追加 FTTR feeds；修正 `image/Makefile` 并按机型注入 FXS / FTTR 功能包 |
-| `VERSION` | 固件版本号唯一来源（当前 `r27-v1.0`），workflow tag 与 `diy-part2.sh` 共同读取 |
+| `VERSION` | 固件版本号唯一来源（当前 `r27-v1.1`），workflow tag 与 `diy-part2.sh` 共同读取 |
 | `diy-part2.sh` | 移除 bootstrap 依赖、映射 m-os 主题名、读取 `VERSION` 注入 `include/version.mk`、设置默认时区 `Asia/Shanghai`、校验 `files/www/iptv.m3u8` |
 | `files/www/iptv.m3u8` | 自定义 IPTV 直播列表，打包至固件 `/www/iptv.m3u8` |
 
@@ -201,7 +210,7 @@
 |---|---|
 | 时区 | 修改 `config_generate` 的 `set system.@system[-1].timezone/zonename` 为 **Asia/Shanghai (`CST-8`)** 并强制校验 |
 | IPTV 列表 | 校验并带入 `/www/iptv.m3u8` |
-| 固件版本号 | 从仓库根 `VERSION` 读取，由 `diy-part2.sh` 注入 `include/version.mk`（当前 `DISTRIB_RELEASE='r27-v1.0'`，tag 也由该文件生成） |
+| 固件版本号 | 从仓库根 `VERSION` 读取，由 `diy-part2.sh` 注入 `include/version.mk`（当前 `DISTRIB_RELEASE='r27-v1.1'`，tag 也由该文件生成） |
 | 默认 LAN / 主机名 | 保持上游默认（`192.168.1.1` / `OpenWrt`） |
 | CPU 默认频率 | 遵循上游首启脚本默认锁定 **1000 MHz**（稳定性优先，可在 LuCI 中按需调整 OPP 档位） |
 

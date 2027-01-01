@@ -1,0 +1,14 @@
+{
+	"Apple-sampling": {
+    "description": "Read APPLE dashboard samples and configure Ping target",
+		"read": {
+			"ubus": {
+				"Apple-sampling": [ "fast", "link_quality" ]
+      },
+      "uci": [ "Apple_ping" ]
+    },
+    "write": {
+      "uci": [ "Apple_ping" ]
+		}
+	}
+}
