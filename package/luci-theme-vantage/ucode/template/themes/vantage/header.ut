@@ -123,7 +123,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
 {% if (needs_home): %}
-<script>try { location.replace({{ json(dispatcher.build_url('admin/dashboard')) }}); } catch (_) {}</script>
+<script>try { location.replace("{{ dispatcher.build_url('admin/dashboard') }}"); } catch (_) {}</script>
 {% endif %}
 {#
  Opened from the home screen like an app: the same static manifest, icon

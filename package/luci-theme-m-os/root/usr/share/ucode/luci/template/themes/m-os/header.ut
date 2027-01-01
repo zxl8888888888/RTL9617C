@@ -29,7 +29,7 @@ document.querySelector('meta[name="theme-color"]').content = document.documentEl
    order until the next rebuild. When a logged-in session hits the bare root
    and the resolved page is not the Apple dashboard, send it home. #}
 {% if (!blank_page && ctx?.authsession && (!ctx?.request_path || !length(ctx.request_path)) && dispatched?.action?.path != 'm-os/home-mos'): %}
-<script>try { location.replace({{ json(dispatcher.build_url('admin/Apple')) }}); } catch (_) {}</script>
+<script>try { location.replace("{{ dispatcher.build_url('admin/Apple') }}"); } catch (_) {}</script>
 {% endif %}
 {% if (node?.css): %}<link rel="stylesheet" href="{{ resource }}/{{ node.css }}">{% endif %}
 {% if (css): %}<style>{{ css }}</style>{% endif %}
