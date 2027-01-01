@@ -18,6 +18,23 @@
 
 ---
 
+## r27-v1.3 变更（2027-01-01）
+
+- 固件版本 `r27-v1.3`（源 `r0-0d78d9f6`）；主题 `luci-theme-m-os 1.2.3-r29`，静态资源缓存串 `20270101-r28`；Vantage 主题 `luci-theme-vantage 1.5.1-r2`；新增 `luci-app-vantage 1.5.2-r1` 与 `luci-i18n-vantage-zh-cn`。Actions run [53160382703](https://github.com/zxl8888888888/RTL9617C/actions/runs/53160382703)（build + publish）；提交 `493f5ec`。
+- 主题显示名：UCI 主题键 `m_os` → `Apple`（`luci.themes.Apple`），`98-prune-themes` / `99-m-os` 自动迁移旧键；`/luci-static/m-os` 资源路径保持不变，系统 → 语言和界面 的主题下拉显示 Apple。
+- 落地页按主题分配：m-os 主题下 Apple 首页 order 1（裸根落地 Apple）；Vantage 主题下 Apple 首页 order 2，而 Vantage 的 `admin/dashboard`（`vantage/overview`）order 1 严格胜出；两主题 `header.ut` 增加“已登录 + 裸根 + 落地页不是本主题首页 → JS 重定向”兜底。提交 `493f5ec` 修复守卫模板：用直接插值输出 `location.replace` URL，避免 `json()` 解析非 JSON 的 `build_url` 结果。
+- 新增 `anothaDev/luci-app-vantage` 1.5.2：`admin/dashboard` 实时仪表盘、防火墙总览视图替换、rpcd ucode 插件、zh_Hans 简体中文翻译与独立 ACL；`diy-part1.sh`、`configs/rtl9617c.config`、`.github/required-packages.txt` 同步。
+- Release：https://github.com/zxl8888888888/RTL9617C/releases/tag/r27-v1.3；固件别名 `mos-<profile>-openclash-Apple-r27-v1.3-{sysupgrade,initramfs}.itb`（20 个）与 `sha256sums-r27-v1.3`，共 47 个资产。
+- 校验：10 个镜像均 `DISTRIB_RELEASE='r27-v1.3'`，主题 `1.2.3-r29`、`luci-app-vantage 1.5.2-r1`、`luci-theme-vantage 1.5.1-r2`；`sha256sums` 全部通过；18 个源码型关键文件与提交 `493f5ec` 的 SHA256 一致（`luci-app-vantage` 的 `overview.js`、`model.js` 为构建压缩产物）；10/10 镜像旧主文件（`myos_new.lua` / `myos_liquid.lua` / `myos_history.lua` / `myos_ping` / `myos-history` / `myos-weather`）不存在，v1.2 的旧 JS 兼容别名（`/admin/myos` API、`myos-sampling`、`MYOSLayout`）保留。
+
+## r27-v1.2 变更（2027-01-01）
+
+- 固件版本 `r27-v1.2`；主题 `luci-theme-m-os 1.2.3-r28`，缓存串 `20270101-r28`；Release：https://github.com/zxl8888888888/RTL9617C/releases/tag/r27-v1.2；Actions run [53135471966](https://github.com/zxl8888888888/RTL9617C/actions/runs/53135471966)；提交 `04588df`。
+- 修复登录页居中：`.Apple-new .m-auth` → `.Apple-new.m-auth`（`.Apple-new` 与 `.m-auth` 在登录页同一 `<body>` 上，后代选择器不会命中）。
+- 兼容旧缓存 JS：`/admin/myos/*` 补齐 12 个数据端点别名；`layout.js` 保留 `window.MYOSLayout=window.APPLELayout`；新增 `myos-sampling` rpcd 脚本与 ACL 别名，旧 JS 的请求不再返回 HTML 或 30s 挂起。
+- 视图 JS 缓存防呆：m-os 与 Vantage 的 footer 设置 `L.env.resource_version='20270101-r28'`，此后 `L.require()` 加载的视图/类 JS 都带 `?v=`。
+- 品牌收尾：标题、侧栏/登录页 logo、页脚、设备卡 alt、设备信息“主题”字段等显示 Apple；`/luci-static/m-os` 路径与 UCI 主题键 `m_os` 暂保持不变（r27-v1.3 再迁移）。
+
 ## r27-v1.1 变更（2027-01-01）
 
 - 将主题与代码中的 `myos` 全部改为 `Apple`、`MYOS` 全部改为 `APPLE`：控制器 / 模型 / rpcd / ACL / 配置 / init 脚本 / 天气数据目录 / JS 全局对象 / localStorage 键 / CSS 类名一并重命名；受影响的 8 个路径同步改名。主路由为 `/admin/Apple`，并保留 `/admin/myos` 兼容入口（同一视图，Vantage 下同样加载 Apple 样式）。
@@ -147,7 +164,9 @@
 
 | 组件 | 本体 / 关键依赖 | 来源说明 |
 |---|---|---|
-| `luci-theme-m-os` | `luci-base`、`luci-compat`、`rpcd-mod-luci`、`curl`、`flock` 等 | 本仓库 `package/luci-theme-m-os`，固件唯一主题（bootstrap / argon 均禁用） |
+| `luci-theme-m-os` | `luci-base`、`luci-compat`、`rpcd-mod-luci`、`curl`、`flock` 等 | 本仓库 `package/luci-theme-m-os`，默认主题（显示名 Apple，路径仍为 m-os；bootstrap / argon 均禁用） |
+| `luci-theme-vantage` | `luci-base` | 本仓库 `package/luci-theme-vantage`（`anothaDev/luci-theme-vantage` 1.5.1，本地释放号 2）；保留 Vantage 侧栏/顶栏，仅 Apple 首页按条件加载 Apple 样式与 `layout.js` |
+| `luci-app-vantage` | `luci-base`、`rpcd`、`rpcd-mod-iwinfo`、`rpcd-mod-ucode`、`ucode-mod-*` | 本仓库 `package/luci-app-vantage`（`anothaDev/luci-app-vantage` 1.5.2）；Vantage 仪表盘、防火墙总览与中文翻译（`luci-i18n-vantage-zh-cn`） |
 | `luci-app-openclash` | `dnsmasq-full`、`ruby`、`ruby-yaml`、`bash`、`unzip` | `vernesong/OpenClash`（`diy-part1.sh` 的 `ADD_OPENCLASH=true` 克隆到 `package/custom/`） |
 | `luci-app-frpc` | `frpc` | 官方 OpenWrt `luci` / `packages` feed |
 | `luci-app-upnp` | `miniupnpd` | 官方 OpenWrt `luci` / `packages` feed |
@@ -195,8 +214,8 @@
 | `.github/required-packages.txt` | `defconfig` 后的必选包与禁装包（`!` 前缀）硬校验清单 |
 | `校验语音包覆盖 (profiles.json)`（`openwrt-builder.yml` 编译后 step） | 断言 7 个带电话口机型的 `device_packages` 含完整 FXS+SIP 包（含 `rtl9617c-fxs-sip`）、3 个无电话口机型不带 FXS 包（单机型构建只验当前机型） |
 | `configs/rtl9617c.config` | RTL9617C 基准配置（公共套件 + 中文 LuCI + 附加插件组合） |
-| `diy-part1.sh` | 复制本地 m-os 包到 `package/`、克隆 OpenClash 到 `package/custom/`、追加 FTTR feeds；修正 `image/Makefile` 并按机型注入 FXS / FTTR 功能包 |
-| `VERSION` | 固件版本号唯一来源（当前 `r27-v1.1`），workflow tag 与 `diy-part2.sh` 共同读取 |
+| `diy-part1.sh` | 复制本地 m-os、Vantage 主题与 Vantage 仪表盘包到 `package/`、克隆 OpenClash 到 `package/custom/`、追加 FTTR feeds；修正 `image/Makefile` 并按机型注入 FXS / FTTR 功能包 |
+| `VERSION` | 固件版本号唯一来源（当前 `r27-v1.3`），workflow tag 与 `diy-part2.sh` 共同读取 |
 | `diy-part2.sh` | 移除 bootstrap 依赖、映射 m-os 主题名、读取 `VERSION` 注入 `include/version.mk`、设置默认时区 `Asia/Shanghai`、校验 `files/www/iptv.m3u8` |
 | `files/www/iptv.m3u8` | 自定义 IPTV 直播列表，打包至固件 `/www/iptv.m3u8` |
 
@@ -210,7 +229,7 @@
 |---|---|
 | 时区 | 修改 `config_generate` 的 `set system.@system[-1].timezone/zonename` 为 **Asia/Shanghai (`CST-8`)** 并强制校验 |
 | IPTV 列表 | 校验并带入 `/www/iptv.m3u8` |
-| 固件版本号 | 从仓库根 `VERSION` 读取，由 `diy-part2.sh` 注入 `include/version.mk`（当前 `DISTRIB_RELEASE='r27-v1.1'`，tag 也由该文件生成） |
+| 固件版本号 | 从仓库根 `VERSION` 读取，由 `diy-part2.sh` 注入 `include/version.mk`（当前 `DISTRIB_RELEASE='r27-v1.3'`，tag 也由该文件生成） |
 | 默认 LAN / 主机名 | 保持上游默认（`192.168.1.1` / `OpenWrt`） |
 | CPU 默认频率 | 遵循上游首启脚本默认锁定 **1000 MHz**（稳定性优先，可在 LuCI 中按需调整 OPP 档位） |
 
